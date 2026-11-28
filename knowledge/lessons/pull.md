@@ -19,3 +19,6 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The message input field is the grey 'Send a message...' bar at the bottom of the chat screen; tap it before typing
 - The send button is the pink circular arrow icon to the right of the message input field; tap it to send the message
 - The back arrow in the top-left corner returns to the main chat list
+- In Pull, the 'Choose a ride' screen shows multiple ride options with different prices and wait times; compare all options before selecting
+- The 'Ride' tab in Bonk is located at the top of the screen and must be tapped to access ride options
+- In Pull, the back button at the top left (x=105, y=92) is used to navigate back to the main screen for destination selection

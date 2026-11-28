@@ -367,6 +367,11 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 .talk .tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .talk[data-s="connecting"] .tdot { background: var(--muted); animation: recpulse 1s infinite; }
 .talk[data-s="listening"], .talk[data-s="speaking"], .talk[data-s="working"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.mic-toggle { margin-left: 8px; }
+.mic-toggle[data-m="muted"] { background: var(--panel-2, #1b1b1f); color: var(--muted); }
+.mic-toggle[data-m="muted"] .tdot { background: var(--faint, #666); animation: none; }
+.mic-toggle[data-m="live"] { background: #E5484D; color: #fff; border-color: #E5484D; }
+.mic-toggle[data-m="live"] .tdot { background: #fff; animation: talkpulse 1s ease-in-out infinite; }
 .talk[data-s="listening"] .tdot { background: #3DDC84; animation: talkpulse 1.4s ease-in-out infinite; }
 .talk[data-s="speaking"] .tdot { background: #7AA2FF; animation: talkpulse .7s ease-in-out infinite; }
 .talk[data-s="working"] .tdot { background: #F5B942; }
@@ -581,6 +586,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
           <div class="hint-row">
             <div class="hint" id="hintLeft">Enter to run. Nothing is sent or paid without your OK.</div>
             <button type="button" class="talk" id="talkBtn" data-s="off" aria-pressed="false" title="Hands-free conversation with Tomer (ElevenLabs voice agent)"><span class="tdot"></span><span id="talkText">Talk to Tomer</span></button>
+            <button type="button" class="talk mic-toggle" id="micToggle" data-m="muted" hidden title="Your mic only: Tomer keeps talking. Space toggles."><span class="tdot"></span><span id="micToggleText">Start talking</span></button>
           </div>
         </div>
       </div>
@@ -812,7 +818,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     if (tot) return `Okay, ${tot[1].replace(/\s/g, "")}.`;
     return null;
   }
-  const VA = { active: false };  // ElevenLabs voice agent session state (filled in below)
+  const VA = { active: false, micLive: false };  // ElevenLabs voice agent session state (filled in below)
 
   // ---------- Plain-English actions ----------
   function describe(tool, a) {
@@ -2090,12 +2096,12 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         connectionType: "websocket",
         ...(opts.textOnly ? { textOnly: true } : {}),
         clientTools: VA.tools,
-        onConnect: () => paintTalk("listening"),
+        onConnect: () => { paintTalk("listening"); showMicToggle(true); setTimeout(() => setMicLive(false), 0); },
         onDisconnect: (d) => {
           const why = d && d.reason;
           if (why && why !== "user") toast("Talk to Tomer ended: " + trunc(why === "error" ? (d.message || "connection error") : why, 80));
           console.info("[talk] disconnect", d);
-          VA.conv = null; VA.active = false; paintTalk("off");
+          VA.conv = null; VA.active = false; paintTalk("off"); showMicToggle(false);
         },
         onError: (msg, ctx) => { console.warn("[talk] error", msg, ctx); toast("Voice agent: " + trunc(String(msg && msg.message || msg), 80)); },
         onMessage: ({ source, message }) => {
@@ -2106,6 +2112,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         onModeChange: ({ mode }) => { if (VA.active) paintTalk(mode === "speaking" ? "speaking" : (VA.state === "working" && S.busy ? "working" : "listening")); },
       });
       if (!VA.active) { VA.conv.endSession(); VA.conv = null; }
+      else setMicLive(false);  // start muted: press Start talking (or Space) to speak
     } catch (err) {
       VA.active = false; VA.conv = null; paintTalk("off");
       toast("Couldn't start Talk to Tomer: " + trunc(err.message || String(err), 80));
@@ -2114,10 +2121,28 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   async function endTalk() {
     VA.active = false;
     const c = VA.conv; VA.conv = null;
-    paintTalk("off");
+    paintTalk("off"); showMicToggle(false);
     if (c) { try { await c.endSession(); } catch (err) {} }
   }
   talkBtn.addEventListener("click", () => (VA.active ? endTalk() : startTalk()));
+
+  // Push-to-talk style mute: the mic starts muted so a loud room isn't heard; Tomer's voice is unaffected.
+  const micToggle = $("micToggle");
+  function setMicLive(live) {
+    VA.micLive = !!live;
+    try { if (VA.conv && VA.conv.setMicMuted) VA.conv.setMicMuted(!VA.micLive); } catch (err) { console.warn("[talk] mute", err); }
+    micToggle.dataset.m = VA.micLive ? "live" : "muted";
+    $("micToggleText").textContent = VA.micLive ? "Stop (mute)" : "Start talking";
+  }
+  function showMicToggle(on) { micToggle.hidden = !on; if (!on) { VA.micLive = false; micToggle.dataset.m = "muted"; $("micToggleText").textContent = "Start talking"; } }
+  micToggle.addEventListener("click", () => setMicLive(!VA.micLive));
+  document.addEventListener("keydown", (ev) => {
+    if (!VA.active || ev.code !== "Space" || ev.repeat) return;
+    const t = ev.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    ev.preventDefault();
+    setMicLive(!VA.micLive);
+  });
   // Console hook for demos/tests without a mic: tomerTalk.start({ textOnly: true }); tomerTalk.say("...")
   window.tomerTalk = { start: startTalk, end: endTalk, say: (t) => VA.conv && VA.conv.sendUserMessage(String(t)), state: () => VA.state };
   paintTalk("off");
