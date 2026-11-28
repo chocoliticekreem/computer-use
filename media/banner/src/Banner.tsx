@@ -52,8 +52,20 @@ const Step: React.FC<{ n: string; text: string; tint?: string }> = ({ n, text, t
   </div>
 );
 
+const pink = "#FF4FA3", teal = "#19D3C5";
+const Blob: React.FC<{ x: number; y: number; r: number; c: string; o?: number }> = ({ x, y, r, c, o = 0.55 }) => (
+  <div style={{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: "50%", background: c, opacity: o, filter: "blur(90px)" }} />
+);
+const Sticker: React.FC<{ f: string; x: number; y: number; w: number; rot?: number; z?: number }> = ({ f, x, y, w, rot = 0, z = 5 }) => (
+  <Img src={staticFile(f)} style={{ position: "absolute", left: x, top: y, width: w, transform: `rotate(${rot}deg)`, zIndex: z, filter: "drop-shadow(0 24px 30px rgba(0,0,0,.55))" }} />
+);
+
 export const Banner: React.FC = () => (
-  <AbsoluteFill style={{ background: "radial-gradient(1200px 700px at 78% 50%, #1d2a10 0%, #0B0B0E 55%)", fontFamily: font, color: ink }}>
+  <AbsoluteFill style={{ background: "#0B0B0E", fontFamily: font, color: ink, overflow: "hidden" }}>
+    <Blob x={1250} y={180} r={320} c={lime} o={0.35} />
+    <Blob x={1500} y={760} r={300} c={pink} o={0.45} />
+    <Blob x={150} y={880} r={300} c={teal} o={0.35} />
+    <Blob x={820} y={80} r={220} c={pink} o={0.25} />
     <div style={{ position: "absolute", left: 100, top: 0, bottom: 0, width: 800, display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 40 }}>
         <div style={{ width: 60, height: 60, borderRadius: 16, background: lime, color: "#111", fontWeight: 900, fontSize: 36, display: "grid", placeItems: "center" }}>T</div>
@@ -61,9 +73,9 @@ export const Banner: React.FC = () => (
         <div style={{ marginLeft: 12, fontSize: 18, color: muted, border: `1px solid ${line}`, borderRadius: 999, padding: "7px 14px" }}>Built on H</div>
       </div>
       <div style={{ fontSize: 100, fontWeight: 850, lineHeight: 1.0, letterSpacing: -3 }}>
-        Your side of<br />every app.
+        Your side of<br /><span style={{ background: `linear-gradient(90deg, ${lime}, ${teal} 55%, ${pink})`, WebkitBackgroundClip: "text", color: "transparent" }}>every app.</span>
       </div>
-      <div style={{ fontSize: 30, color: muted, marginTop: 32, lineHeight: 1.38, maxWidth: 740 }}>
+      <div style={{ fontSize: 30, color: muted, marginTop: 32, lineHeight: 1.38, maxWidth: 680 }}>
         It uses the apps on your phone for you: compares prices, chases refunds, books the cheaper ride, and <span style={{ color: lime }}>asks before anything is sent.</span>
       </div>
       <div style={{ display: "flex", gap: 14, marginTop: 56, alignItems: "center" }}>
@@ -73,6 +85,10 @@ export const Banner: React.FC = () => (
       </div>
       <div style={{ color: muted, fontSize: 18, marginTop: 14 }}>demo-safe parody apps</div>
     </div>
-    <div style={{ position: "absolute", right: 120, top: 40 }}><Phone /></div>
+    <div style={{ position: "absolute", right: 120, top: 40, transform: "rotate(3deg)", zIndex: 2 }}><Phone /></div>
+    <Sticker f="g_coins.png" x={1380} y={-10} w={230} rot={10} z={1} />
+    <Sticker f="g_sandwich.png" x={830} y={20} w={215} rot={-12} />
+    <Sticker f="g_taxi.png" x={560} y={712} w={230} rot={-6} />
+    <Sticker f="g_phone.png" x={800} y={480} w={290} rot={-8} />
   </AbsoluteFill>
 );
