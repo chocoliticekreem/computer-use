@@ -75,3 +75,30 @@ A voice guide for older users on GP and council portals. 29% of people aged 75+ 
 - Reliability (25%): we control the target site.
 - UX and user control (10%): the approval gate.
 - Originality (15%): the trap labels.
+
+---
+
+## 5. Decision (11:30): **Tomer**
+
+Tomer handles your app-only customer service on your real iPhone. It drives the actual apps through macOS iPhone Mirroring, using the H desktop agent, which works from pixels.
+
+**Ideas killed on the way, all because the product already exists:**
+
+| Idea | Already done by |
+|-|-|
+| Cancellation agent | Rocket Money Rowan, Pine, Kudos |
+| UK261 flight-delay claims | AirHelp |
+| Support-ticket bug repro | ClickUp, Relevance, Osloq |
+| Synthetic-user UX audits | ShopOwl, Zaplens |
+| Insurance claim pack | Everyone will build this |
+| Phone QA and onboarding teardowns | Understudy, ScreensDesign, MobAI, qa.tech |
+| Help-video generation | Tella, Videate, Clueso |
+| Ride-hailing fare comparison | Google Maps, Citymapper |
+
+**Why Tomer survives:**
+- **Adversarial counterparty.** Companies profit when you give up on an in-app refund, so they will never expose a "refund" API or App Intent.
+- **Out of reach of a simulator.** A simulator can't install Deliveroo, doesn't have your account or your order, and has no camera roll.
+- **Only pixels get in.** iOS is closed to third-party agents, so the only route is the mirrored screen. ChatGPT agent and Claude in Chrome are bound to the browser.
+- **No product does this.** Pine makes phone calls only, Revolut AIR is the company's own bot, and mirroir-mcp is plumbing, not a product.
+
+**Riskiest assumption, spike first.** Can the H desktop agent reliably drive the iPhone Mirroring window from opening Deliveroo through to Help → Missing item? Kill the idea if not.
