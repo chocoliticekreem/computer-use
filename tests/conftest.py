@@ -50,6 +50,8 @@ def no_learning(monkeypatch, tmp_path):
     import tomer.memory as memory
     monkeypatch.setenv("TOMER_LEARN", "0")
     monkeypatch.setenv("TOMER_START_HOME", "0")
+    import tomer.incidents as incidents
+    monkeypatch.setattr(incidents, "enabled", lambda: False)  # never page anyone from tests
     monkeypatch.setattr(memory, "KNOWLEDGE", tmp_path / "knowledge")
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 from openai import OpenAI
 
-from tomer import memory
+from tomer import incidents, memory
 from tomer.drivers import Driver
 from tomer.drivers.base import SCROLLS
 
@@ -494,6 +494,9 @@ class Run:
         return "Stopped by user."
 
     def run(self) -> str:
+        if incidents.enabled():  # mirror approvals / stuck / lost phone / failures into incident.io
+            alerts, emit = incidents.RunAlerts(self.task), self.emit
+            self.emit = lambda kind, data: (emit(kind, data), alerts(kind, data))[0]
         self._outcome = "failed"
         demo_task = mockify(self.task)
         if demo_task != self.task:

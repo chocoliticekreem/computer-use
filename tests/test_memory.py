@@ -112,3 +112,18 @@ def test_text_appeared_detects_small_changes():
     from PIL import ImageFont
     ImageDraw.Draw(b).text((40, 440), "12", fill="black", font=ImageFont.load_default(size=30))
     assert memory.text_appeared(a, b) and not memory.text_appeared(a, a)
+
+
+
+def test_run_alerts_fire_and_resolve(monkeypatch):
+    import tomer.incidents as incidents
+    sent = []
+    monkeypatch.setattr(incidents, "alert", lambda title, desc="", key=None, status="firing", **m: sent.append((title, key, status)))
+    a = incidents.RunAlerts("refund my drink")
+    a("approval", {"summary": "Request a £2.29 refund"})
+    a("approval_result", {"approved": True})
+    a("helper", {"question": "stuck"})
+    a("done", {"answer": "Step budget exhausted."})
+    titles = [(t, s) for t, _, s in sent]
+    assert ("Tomer needs your OK", "firing") in titles and ("Tomer run failed", "firing") in titles
+    assert sum(1 for _, _, s in sent if s == "resolved") == 2  # approval + stuck resolved
