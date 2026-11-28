@@ -6,3 +6,7 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The ride options are displayed in a scrollable list with prices shown on the right side of each option
 - The 'Request RydeX' button at the bottom is the primary action button for booking the selected ride option
 - Surge pricing indicators like 'Surge 1.4x' appear as orange badges next to ride options when applicable
+- Recent destinations appear as tappable items on the home screen; selecting one skips the destination search step
+- The 'Wait & Save' option is the cheapest ride type and appears as a selectable card in the ride options list
+- After selecting a ride option, the 'Request Wait & Save' button at the bottom of the screen confirms the ride selection
+- The 'Confirm pickup' button appears after ride selection and finalizes the ride request

@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -126,3 +127,33 @@ def test_knowledge_endpoint_lists_lessons_and_playbooks(client):
     assert pb["app"] == "eat me"
     assert pb["task"] == "Open Eat Me and report a missing drink"
     assert pb["steps"] == ["1. Open Eat Me", "2. Tap Orders"]
+
+
+
+def test_chat_keeps_history_and_passes_earlier_turns(monkeypatch, tmp_path):
+    import time as _t
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    import tomer.agent as agent
+    from conftest import FakeClient
+    from tomer.server import build_app
+
+    img = tmp_path / "s.png"
+    Image.new("RGB", (390, 844), "white").save(img)
+    client = FakeClient([[("answer", {"content": "first answer"})], [("answer", {"content": "second"})]])
+    monkeypatch.setattr(agent, "_client", lambda: client)
+    with TestClient(build_app(f"dry:{img}")) as c:
+        for task in ("first task", "now a follow-up"):
+            c.post("/api/run", json={"task": task})
+            for _ in range(100):
+                if not c.get("/api/state").json()["busy"]:
+                    break
+                _t.sleep(0.02)
+        hist = c.get("/api/state").json()["history"]
+        assert [e["task"] for e in hist if e["kind"] == "start"] == ["first task", "now a follow-up"]
+        second = json.dumps(client.requests[1])
+        assert "(earlier task) first task" in second and "(earlier answer) first answer" in second
+        assert c.post("/api/clear").json() == {"ok": True}
+        assert c.get("/api/state").json()["history"] == []

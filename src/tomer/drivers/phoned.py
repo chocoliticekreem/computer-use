@@ -97,7 +97,7 @@ class PhonedDriver:
             return False
         # Fresh state the first time an app is opened in a run; afterwards just bring it back to the front,
         # so re-opening the app you're already in doesn't wipe the basket/progress.
-        fresh = bundle not in self.launched
+        fresh = os.environ.get("TOMER_FRESH_APPS", "0") == "1" and bundle not in self.launched
         cmd = ["xcrun", "devicectl", "device", "process", "launch", "--device", udid]
         r = subprocess.run(cmd + (["--terminate-existing"] if fresh else []) + [bundle],
                            capture_output=True, text=True, timeout=30)

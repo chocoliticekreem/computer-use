@@ -29,6 +29,7 @@ class Hub:
         self.decision = threading.Event()
         self.approved = False
         self.last_screen: dict | None = None
+        self.turns: list[dict] = []  # the chat so far: [{"task", "answer"}]
 
     def emit(self, kind: str, data: dict) -> None:
         event = {"kind": kind, "ts": time.time(), **data}
@@ -278,18 +279,29 @@ def build_app(driver_spec: str) -> FastAPI:
     def start(body: TaskIn) -> dict:
         if hub.busy:
             raise HTTPException(409, "Tomer is already working on a task")
-        hub.history.clear()
-        hub.run = Run(body.task, driver, hub.emit, hub.wait_approval, max_steps=body.max_steps)
+        del hub.history[:-600]  # keep the chat on screen; cap memory
+        hub.run = Run(body.task, driver, hub.emit, hub.wait_approval, max_steps=body.max_steps,
+                      context=list(hub.turns))
 
         def work() -> None:
             try:
-                hub.run.run()
+                answer = hub.run.run()
+                if answer and answer != "Stopped by user.":
+                    hub.turns.append({"task": hub.run.task, "answer": answer[:1500]})
             except Exception as e:
                 hub.emit("error", {"error": str(e)})
                 hub.emit("done", {"answer": f"Failed: {e}", "steps": 0})
 
         hub.thread = threading.Thread(target=work, daemon=True)
         hub.thread.start()
+        return {"ok": True}
+
+    @app.post("/api/clear")
+    def clear() -> dict:
+        if hub.busy:
+            raise HTTPException(409, "Tomer is working")
+        hub.history.clear()
+        hub.turns.clear()
         return {"ok": True}
 
     @app.post("/api/decision")

@@ -277,6 +277,7 @@ class Run:
     emit: Emit
     approve: Approve
     max_steps: int = 40
+    context: list = field(default_factory=list)  # earlier turns in this chat: [{"task", "answer"}]
     stop_requested: bool = False
     steps: list[dict] = field(default_factory=list)
     learn: bool = field(default_factory=lambda: os.environ.get("TOMER_LEARN", "1") != "0")
@@ -511,14 +512,19 @@ class Run:
             if known:
                 system += "\n\n" + known
                 self.emit("recall", {"apps": memory.apps_in(self.task), "chars": len(known)})
-        messages: list[dict] = [
-            {"role": "system", "content": system},
-            {"role": "user", "content": self.task},
-        ]
+        messages: list[dict] = [{"role": "system", "content": system}]
+        for turn in self.context[-6:]:  # the chat so far, so follow-ups ("now add fries") make sense
+            messages.append({"role": "user", "content": f"(earlier task) {turn['task']}"})
+            messages.append({"role": "assistant", "content": f"(earlier answer) {turn['answer']}"})
+        if self.context:
+            messages.append({"role": "user", "content": "This is a follow-up in the same chat. The phone is still "
+                             "where the last task left it: continue from the current screen if it fits.\n\n" + self.task})
+        else:
+            messages.append({"role": "user", "content": self.task})
         self.emit("start", {"task": self.task, "driver": self.driver.name, "model": MODEL})
         if hasattr(self.driver, "new_run"):
             self.driver.new_run()
-        if os.environ.get("TOMER_START_HOME", "1") != "0":
+        if os.environ.get("TOMER_START_HOME", "0") == "1":
             try:  # start from a clean home screen so a leftover app screen can't be mistaken for the answer
                 self.driver.home()
                 time.sleep(2.0)  # let the home animation finish so the first screenshot isn't the last app

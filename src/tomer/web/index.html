@@ -235,6 +235,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 .q-row:active { background: var(--line); }
 .q-row:focus-visible { outline-offset: -2px; }
 .hero-on .chips { display: none; }
+.run-divider { height: 1px; background: var(--line); margin: 22px 0 14px; }
 
 .task { margin: 2px 0 18px; animation: rise .25s var(--ease) both; }
 .task .t-title { font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
@@ -506,6 +507,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       <div class="status" id="pill" data-s="idle" role="status" aria-live="polite"><span class="dot"></span><span id="pillText">Idle</span></div>
     </div>
     <div class="top-right">
+      <button class="ghost" id="newChatBtn" title="Clear the chat (Tomer forgets earlier tasks)">New chat</button>
       <button class="ghost" id="lessonsBtn" title="What Tomer has learned from its own runs" aria-haspopup="dialog"></button>
       <button class="ghost" id="voiceBtn" aria-pressed="true" title="Read updates aloud"></button>
       <button class="stop" id="stopBtn"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop</button>
@@ -1072,6 +1074,11 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
   $("lessonsBtn").innerHTML = icon("brain") + "<span>Lessons</span>";
   $("lessonsBtn").addEventListener("click", openLessons);
+  $("newChatBtn").addEventListener("click", async () => {
+    if (S.busy) { toast("Tomer is working — stop it first"); return; }
+    try { await api("/api/clear"); S.events = []; S.keys = new Set(); resetFeed(true); chrome(); toast("New chat"); }
+    catch (err) { toast("Couldn't clear the chat"); }
+  });
   $("kClose").innerHTML = icon("x");
   $("kClose").addEventListener("click", closeLessons);
   $("kScrim").addEventListener("click", closeLessons);
@@ -1102,7 +1109,16 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       }
       case "start": {
         hideReflecting();
-        resetFeed(false);
+        if (!inner.querySelector(".meta-line")) resetFeed(false);
+        else {  // keep the chat: earlier tasks stay above, a divider marks the new one
+          $("app").classList.remove("hero-on");
+          inner.appendChild(thinkingRow);
+          stepCount = 0;
+          markCurrent(null);
+          const hr = document.createElement("div");
+          hr.className = "run-divider";
+          add(hr);
+        }
         S.runStart = e.ts; S.busy = true; S.pending = null; S.screenSinceAction = true;
         const q = quickFor(e.task);
         const meta = document.createElement("div");
@@ -1650,7 +1666,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     if (e.kind === "screen") { setScreen(e); chrome(); return; }
     const k = keyOf(e);
     if (S.keys.has(k)) return;
-    if (e.kind === "start") { S.events = []; S.keys = new Set(); }
+    if (e.kind === "start") { S.events = []; }
     S.keys.add(k);
     S.events.push(e);
     const stick = nearBottom();
