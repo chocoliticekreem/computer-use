@@ -33,6 +33,26 @@ OFF_LIMITS = {
     ).split(",")
     if a.strip()
 }
+# Demo safety: real consumer apps are swapped for our parody mock apps (mockapps/) so a live demo never
+# touches a real account. Any mention in the task, open_app, or typed search text is translated.
+MOCK_MODE = os.environ.get("TOMER_MOCK", "1") != "0"
+MOCK_APPS = {
+    "uber eats": "Munch Box", "deliveroo": "Eat Me", "just eat": "Eat Me", "uber": "Ryde Me",
+    "ebay": "FondleBay", "vinted": "Strippd", "evri": "Big Package", "joybuy": "Lingbuy", "bolt": "Bonk",
+    "amazon": "Amazin", "tesco": "Tease-co", "popeyes": "Pop Thighs",
+}
+_MOCK_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(MOCK_APPS, key=len, reverse=True)) + r")('s)?\b", re.I)
+
+
+def mockify(text: str) -> str:
+    """Rewrite real app/brand names to their parody mock app ("Open Deliveroo" -> "Open Eat Me")."""
+    if not MOCK_MODE:
+        return text
+    return _MOCK_RE.sub(lambda m: MOCK_APPS[m.group(1).lower()] + (m.group(2) or ""), text)
+
+
+if MOCK_MODE:  # the real apps themselves are hard-blocked, the parodies are the only way in
+    OFF_LIMITS |= {k for k in MOCK_APPS if k != "popeyes"}
 OFF_LIMITS_MSG = "REFUSED: {app} is off-limits on this phone (the user's rule). Do not open it; call answer."
 OBSERVE_TRIES = 3
 SKIPPED = "SKIPPED: one action per step, re-observe first"
@@ -50,14 +70,22 @@ Rules:
   be sent. submit asks the user and only taps if they approve. Never submit any other way.
 - Set irreversible=true on a click that pays, orders, sends, submits or requests anything.
 - If the user denies a step, do not retry it: call answer.
-- Never open or look inside these apps, even if asked: {off_limits}.
+- Never open or look inside these apps, even if asked: {off_limits}.{mock_rule}
 - If you are stuck after 3 attempts at the same thing, try a different route (search, help menu),
   or call ask_helper to get advice from a second agent that looks at the same screen.
 - If an observation says your last action did not change the screen, the tap missed: aim at the
   centre of the control itself (for text boxes, the grey input field), do not repeat it blindly.
 - When the task is done, or you reached the requested stopping point, call answer with a short
   report of what you saw and did, including any prices or reference numbers on screen."""
-SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMITS)))
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMITS))).replace(
+    "{mock_rule}",
+    "\n- This is a demo phone: only use the demo apps "
+    + ", ".join(sorted(set(MOCK_APPS.values()) - {"Pop Thighs"}))
+    + ". They are the stand-ins for the real apps (Eat Me = Deliveroo, Munch Box = Uber Eats, Ryde Me = Uber, "
+    "FondleBay = eBay, Strippd = Vinted, Big Package = Evri, Lingbuy = Joybuy, Bonk = Bolt, Amazin = Amazon, "
+    "Tease-co = Tesco). Open them with open_app using these names."
+    if MOCK_MODE else "",
+)
 
 
 def _off_limits(label: str) -> bool:
@@ -263,6 +291,10 @@ class Run:
 
     def _execute(self, name: str, args: dict) -> str:
         d = self.driver
+        if name == "open_app" and isinstance(args.get("name"), str):
+            args["name"] = mockify(args["name"])
+        if name == "write" and isinstance(args.get("content"), str):
+            args["content"] = mockify(args["content"])  # "Popeyes" typed into search -> "Pop Thighs"
         if name in ("click", "open_app", "write"):
             label = str(args.get("element") or args.get("name") or args.get("content") or "")
             if _off_limits(label):
@@ -386,6 +418,10 @@ class Run:
 
     def run(self) -> str:
         self._outcome = "failed"
+        demo_task = mockify(self.task)
+        if demo_task != self.task:
+            self.emit("mock", {"task": demo_task, "original": self.task})
+            self.task = demo_task
         answer = self._loop()
         if not self.stop_requested:
             self._learn(self._outcome, answer)

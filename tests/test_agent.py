@@ -328,6 +328,19 @@ def test_off_limits_apps_never_opened_or_tapped(driver, script, label):
     assert asked == []
 
 
-@pytest.mark.parametrize("label", ["Add photos", "Take a photo", "Settings", "Deliveroo"])
+@pytest.mark.parametrize("label", ["Add photos", "Take a photo", "Settings", "Eat Me", "Order from Deliveroo"])
 def test_mentions_of_off_limits_words_still_allowed(label):
     assert not agent._off_limits(label)
+
+
+def test_real_apps_are_swapped_for_mock_apps(driver, script):
+    assert agent.mockify("Popeyes on Uber Eats vs Deliveroo, then Uber") == "Pop Thighs on Munch Box vs Eat Me, then Ryde Me"
+    assert agent._off_limits("Deliveroo") and agent._off_limits("Uber Eats app")
+    client = script([[("open_app", {"name": "Deliveroo"})], [("write", {"content": "Popeyes"})],
+                     [("answer", {"content": "ok"})]])
+    run, _, events = make_run(driver)
+    run.task = "Open Deliveroo and search Popeyes"
+    assert run.run() == "ok"
+    assert ("open_app", "Eat Me") in driver.log and ("type", "Pop Thighs") in driver.log
+    assert any(k == "mock" for k, _ in events)
+    assert "Open Eat Me and search Pop Thighs" in str(client.requests[0])

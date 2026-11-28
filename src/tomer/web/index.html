@@ -503,12 +503,12 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
   const QUICK = [
-    { title: "Popeyes: Uber Eats vs Deliveroo",
-      task: "Compare the same Popeyes order on Uber Eats and Deliveroo. In each app: open it, search Popeyes, open the nearest Popeyes, add one chicken sandwich (the first one listed), open the basket and read the full total including every fee and any promo. Never check out or place the order. Then answer with both totals, the fees in each, and which app is cheaper by how much." },
-    { title: "Deliveroo forgot my drink",
-      task: "Open Deliveroo, find my most recent order, go to Help and report a missing item (the drink). Prepare everything, then use submit so I approve before anything is sent." },
-    { title: "Where's my Joybuy order?",
-      task: "Open Joybuy, go to my orders, open the most recent order and report its status and expected delivery date. Read only: do not tap anything that buys, cancels or contacts anyone." },
+    { title: "Pop Thighs: Munch Box vs Eat Me",
+      task: "Compare the same Pop Thighs order on Munch Box and Eat Me. In each app: open it, search Pop Thighs, open the nearest Pop Thighs, add one chicken sandwich (the first one listed), open the basket and read the full total including every fee and any promo. Never check out or place the order. Then answer with both totals, the fees in each, and which app is cheaper by how much." },
+    { title: "Eat Me forgot my drink",
+      task: "Open Eat Me, find my most recent order, go to Get help and report a missing item (the drink). Prepare everything, then use submit so I approve before anything is sent." },
+    { title: "Where's my Lingbuy order?",
+      task: "Open Lingbuy, go to my orders, open the most recent order and report its status and expected delivery date. Read only: do not tap anything that buys, cancels or contacts anyone." },
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -638,7 +638,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     return out;
   }
 
-  const APPS = ["Uber Eats", "Deliveroo", "Just Eat"];
+  const APPS = ["Munch Box", "Eat Me", "Uber Eats", "Deliveroo", "Just Eat"];
   const MONEY = "£\\s?\\d[\\d,]*(?:\\.\\d{1,2})?";
   const money = (s) => parseFloat(String(s).replace(/[£,\s]/g, ""));
   const fmtGBP = (n) => "£" + n.toFixed(2);
