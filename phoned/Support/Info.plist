@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>dev.orca.phoned</string>
+	<key>CFBundleName</key>
+	<string>phoned</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>phoned acts as a Bluetooth keyboard and pointer for your iPhone.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Your iPhone's screen is shared with this Mac as a camera, so phoned needs camera access to see it.</string>
+</dict>
+</plist>
