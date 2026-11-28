@@ -22,12 +22,13 @@ class MirrorDriver:
     name = "mirror"
 
     def _window(self) -> dict:
-        wins = Quartz.CGWindowListCopyWindowInfo(
-            Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
-            Quartz.kCGNullWindowID,
-        )
+        wins = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, Quartz.kCGNullWindowID)
         for w in wins:
-            if w.get("kCGWindowOwnerName") == OWNER and w.get("kCGWindowLayer") == 0:
+            if (
+                w.get("kCGWindowOwnerName") == OWNER
+                and w.get("kCGWindowLayer") == 0
+                and w.get("kCGWindowName") == OWNER
+            ):
                 return w
         raise RuntimeError("iPhone Mirroring window not found: open iPhone Mirroring and keep it on screen")
 
