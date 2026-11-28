@@ -109,11 +109,10 @@ def icon(name, bg, fg, glyph, shape) -> Image.Image:
             d.ellipse((x - 36, y - 36, x + 36, y + 36), fill=fg)
         d.rounded_rectangle((232, 540, 792, 600), 20, fill=fg)
         d.text((512, 760), glyph, font=font(230), fill=fg, anchor="mm")
-    elif shape == "wordmark":    # bold lowercase wordmark with a pickup-pin dot over a swoosh underline
-        f = fit(d, glyph, 360, 800)
-        d.text((512, 500), glyph, font=f, fill=fg, anchor="mm")
-        d.rounded_rectangle((212, 700, 812, 744), 22, fill=fg)
-        d.ellipse((772, 252, 852, 332), fill=fg)
+    elif shape == "wordmark":    # bold lowercase wordmark over a rounded underline
+        f = fit(d, glyph, 360, 780)
+        d.text((512, 470), glyph, font=f, fill=fg, anchor="mm")
+        d.rounded_rectangle((232, 790, 792, 830), 20, fill=fg)
     return im
 
 

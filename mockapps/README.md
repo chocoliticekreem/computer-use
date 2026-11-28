@@ -44,6 +44,7 @@ regex (`place order`, `request refund`, `submit`, `send`, `confirm`, `book`).
 | Eat Me | Grubroo | Deliveroo | "We come to you." |
 | Munch Box | MunchBox | Uber Eats | "Open wide." |
 | Ryde Me | Ryde | Uber | "Ryde or die." |
+| Pull | Pull | Lyft | "Get picked up." |
 | FondleBay | FleeBay | eBay | |
 | Strippd | Vented | Vinted | "Sell the clothes off your back." |
 | Big Package | Nevri | Evri | "Your package. Eventually." |
@@ -93,6 +94,22 @@ The O2 or Buckingham Palace → ride list (RydeX with 20% promo strikethrough, W
 with "Surge 1.4×", Ryde Exec, Ryde Donkey) → **Request RydeX** (label follows the selection) → sheet
 **Confirm pickup** → "Finding your driver…" with **Cancel** → after ~7 s "Gary is on the way" with **Send a message
 to Gary** (chat) and **Cancel ride** (confirm with **Yes, cancel**).
+
+**Per-launch prices (Ryde Me and Pull):** `enum Market` in `Apps/Ryde/RydeApp.swift` rolls a surge multiplier
+(1.0/1.1/1.25/1.5, shown as "Surge 1.25×" on surge tiers and a "Busy area" banner), a promo % (0/10/15/20, shown as
+"15% off" with a strikethrough on the default tier) and a base fare jitter (-£0.60..+£0.90) once at launch. Prices are
+stable within a session, change on relaunch, and the two apps roll independently. No surge/promo that launch means
+no badges, banner or strikethrough.
+
+### Pull (Pull): the other rides app
+
+Same code as Ryde Me (target Pull compiles `Apps/Ryde` with the `PULL` flag; own icon set `PullIcon` and a
+`bicycle` photo in `Apps/Pull`, own Live Activity extension `PullWidgets` in pink). Hot pink branding, same
+flow and labels: **Where to?** → destination → ride list (Pull with promo, Pull Wait & Save, Pull XL and Pull Lux
+with surge, Pull Tandem) → **Request Pull** → **Confirm pickup** → "Finding your driver…" with **Cancel** → "Sharon
+is on the way" (Sharon · 4.93 ★, Kia Niro-ish · Pink, PU11 ME) with **Cancel ride**. Fares: lower booking fee and
+per-mile rate than Ryde Me but dearer per minute. King's Cross with no surge/promo/jitter: RydeX £9.02 vs Pull
+£8.80, Wait & Save £7.40 vs £6.87, RydeXL £14.62 vs Pull XL £13.64, Ryde Exec £21.21 vs Pull Lux £19.36.
 
 ### FondleBay (FleeBay): marketplace
 
