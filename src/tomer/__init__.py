@@ -8,7 +8,7 @@ def main() -> None:
     r = sub.add_parser("run", help="Run one task on the phone from the terminal")
     r.add_argument("task")
     r.add_argument("--driver", default="mirror", help="mirror | phoned | dry:<image.png>")
-    r.add_argument("--steps", type=int, default=40)
+    r.add_argument("--steps", type=int, default=60)
     s = sub.add_parser("serve", help="Start the Tomer web UI")
     s.add_argument("--driver", default="mirror")
     s.add_argument("--port", type=int, default=8787)

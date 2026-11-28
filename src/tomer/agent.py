@@ -276,7 +276,7 @@ class Run:
     driver: Driver
     emit: Emit
     approve: Approve
-    max_steps: int = 40
+    max_steps: int = 60
     context: list = field(default_factory=list)  # earlier turns in this chat: [{"task", "answer"}]
     stop_requested: bool = False
     steps: list[dict] = field(default_factory=list)

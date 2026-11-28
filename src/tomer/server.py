@@ -138,7 +138,7 @@ class KeyIn(BaseModel):
 
 class TaskIn(BaseModel):
     task: str
-    max_steps: int = 40
+    max_steps: int = 60
 
 
 class DecisionIn(BaseModel):

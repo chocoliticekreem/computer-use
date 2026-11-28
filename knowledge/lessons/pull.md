@@ -9,3 +9,8 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The 'Where to?' search bar is the primary input field for entering a destination; it's located below the map and above recent destinations
 - The 'Now' dropdown next to the search bar allows scheduling rides for later times
 - Recent destinations appear as tappable list items with clock icons and address details
+- The 'Where to?' search bar is at the top of the home screen; tap it to enter your destination.
+- The standard ride option is the first card under 'Choose a ride' with the 'Fastest' label; its price is on the right side of the card.
+- Promo discounts (e.g., '20% off') are shown as a green tag on the ride card; the discounted price appears with the original price struck through.
+- The 'Request Pull' button at the bottom of the ride selection screen confirms the cheapest ride option
+- The 'Confirm pickup' button finalizes the ride request after selecting the pickup location
