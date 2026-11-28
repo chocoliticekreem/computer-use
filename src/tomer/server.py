@@ -81,7 +81,10 @@ def build_app(driver_spec: str) -> FastAPI:
 
     @app.post("/api/screen")
     def screen() -> dict:
-        s = driver.screenshot()
+        try:
+            s = driver.screenshot()
+        except RuntimeError as e:
+            raise HTTPException(503, str(e)) from e
         hub.emit("screen", {"jpeg_b64": s.jpeg_b64(), "w": s.width, "h": s.height})
         return {"ok": True}
 

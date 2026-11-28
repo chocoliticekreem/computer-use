@@ -941,7 +941,10 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   // ---------- Network ----------
   async function api(path, body) {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-    if (!r.ok) { const err = new Error("HTTP " + r.status); err.status = r.status; throw err; }
+    if (!r.ok) {
+      const detail = await r.json().then((j) => j.detail).catch(() => null);
+      const err = new Error(detail || "HTTP " + r.status); err.status = r.status; throw err;
+    }
     return r.json();
   }
 
@@ -1055,7 +1058,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   });
 
   $("refreshBtn").innerHTML = icon("refresh") + "<span>Refresh screen</span>";
-  $("refreshBtn").addEventListener("click", () => api("/api/screen").catch(() => toast("Couldn't grab the screen")));
+  $("refreshBtn").addEventListener("click", () => api("/api/screen").catch((e) => toast(e.status === 503 ? e.message : "Couldn't grab the screen")));
 
   function paintVoice() {
     const b = $("voiceBtn");
