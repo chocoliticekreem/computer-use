@@ -132,8 +132,20 @@ class MirrorDriver:
 
     def _pointer_target(self, fx: float, fy: float) -> tuple[float, float]:
         """Mouse events are posted globally, so refuse unless Mirroring is in front and on top at (x, y)."""
-        self._focus()
-        x, y = self._point(fx, fy)
+        # Window order lags activation by a few frames, so re-check before refusing.
+        owner = None
+        for _ in range(8):
+            self._focus()
+            x, y = self._point(fx, fy)
+            owner = self._top_owner_at(x, y)
+            if owner == OWNER:
+                return x, y
+            time.sleep(0.15)
+        if owner:
+            raise RuntimeError(f"{owner} is covering iPhone Mirroring: not clicking it")
+        raise RuntimeError("iPhone Mirroring is not visible on this screen: not clicking")
+
+    def _top_owner_at(self, x: float, y: float) -> str | None:
         opts = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
         for w in Quartz.CGWindowListCopyWindowInfo(opts, Quartz.kCGNullWindowID) or []:
             b = w.get("kCGWindowBounds") or {}
@@ -142,10 +154,8 @@ class MirrorDriver:
             if w.get("kCGWindowLayer") != 0 or w.get("kCGWindowAlpha", 1) == 0:
                 continue
             if left <= x < left + b.get("Width", 0) and top <= y < top + b.get("Height", 0):
-                if w.get("kCGWindowOwnerName") != OWNER:
-                    raise RuntimeError(f"{w.get('kCGWindowOwnerName')} is covering iPhone Mirroring: not clicking it")
-                return x, y
-        raise RuntimeError("iPhone Mirroring is not visible on this screen: not clicking")
+                return w.get("kCGWindowOwnerName")
+        return None
 
     def _mouse(self, kind: int, x: float, y: float) -> None:
         ev = Quartz.CGEventCreateMouseEvent(None, kind, (x, y), Quartz.kCGMouseButtonLeft)
