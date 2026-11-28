@@ -42,6 +42,7 @@ regex (`place order`, `request refund`, `submit`, `send`, `confirm`, `book`).
 | Display name | Target | Parody of | Tagline |
 |---|---|---|---|
 | Eat Me | Grubroo | Deliveroo | "We come to you." |
+| Munch Box | MunchBox | Uber Eats | "Open wide." |
 | Ryde Me | Ryde | Uber | "Ryde or die." |
 | FondleBay | FleeBay | eBay | |
 | Strippd | Vented | Vinted | "Sell the clothes off your back." |
@@ -50,11 +51,13 @@ regex (`place order`, `request refund`, `submit`, `send`, `confirm`, `book`).
 | Bonk | Bongo | Bolt | "Hop on." |
 | Amazin | Amazin | Amazon | |
 | Tease-co | Tesgo | Tesco (Clubcard → "Clubcrud") | "Every little helps (us)" |
+| WetHerSpoons | Spoonin | Wetherspoon app | "Cheap pints. Sticky tables." |
+| Greene Kink | GreeneKink | Greene King app | "Proper pubs. Questionable carpets." |
 
 ### Eat Me (Grubroo): food delivery
 
-- **Order:** Home → search ("Search Eat Me") or tap a restaurant (McDougal's Old Street, Nando-ish, Wok This Way,
-  Pret-a-Mangle, Kebabylon, Greggles) → **Add** items → **View basket** (subtotal, delivery fee, service fee,
+- **Order:** Home → search ("Search Eat Me") or tap a restaurant (McDougal's Old Street, Pop Thighs, Nando-ish,
+  Wok This Way, Pret-a-Mangle, Kebabylon, Greggles) → **Add** items → **View basket** (subtotal, delivery fee, service fee,
   small order fee under £12, total) → **Go to checkout** → **Place order** → "Order placed!" with reference and total.
 - **Refund:** Orders → "McDougal's Old Street · Today, 12:41" (Big Mic Meal, Coca-Cola (Medium), Large Fries,
   McFlurrie) → **Get help** → **Missing item** → tick items → optional photo and note → **Request refund** →
@@ -63,6 +66,25 @@ regex (`place order`, `request refund`, `submit`, `send`, `confirm`, `book`).
   (default Loyal). Loyal pays the highest delivery and service fees; on a £20 order the total is £21.99 (New),
   £23.09 (Lapsed) and £25.69 (Loyal). Set two phones to different types for the "same McDonald's, different
   price" demo.
+
+### Munch Box (MunchBox): the other food delivery app
+
+Same code as Eat Me (target MunchBox compiles `Apps/Grubroo` with the `MUNCHBOX` flag; own icon set `MunchIcon` in
+`Apps/MunchBox`, own Live Activity extension). Black/green branding, "Search Munch Box", a different restaurant
+order (Nando-ish, Pop Thighs, Wok This Way, McDougal's...) and ETAs, and different fees: cheaper delivery with a
+"£1.00 off delivery" promo shown as a strikethrough, but a higher service fee. Same flows and labels (View basket,
+Go to checkout, Place order, Get help, Missing item, Request refund) and the same hidden Account type setting.
+
+**Fee comparison demo:** search "Pop Thighs" in both apps → Pop Thighs → Add "Classic Chicken Sandwich" (£5.49,
+first item) → View basket. Default (Loyal) account:
+
+| | Eat Me | Munch Box |
+|---|---|---|
+| Subtotal | £5.49 | £5.49 |
+| Delivery fee | £2.79 | ~~£1.99~~ £0.99 (promo £1.00 off) |
+| Service fee | £1.16 | £1.82 |
+| Small order fee | £6.51 | £6.51 |
+| **Total** | **£15.95** | **£14.81** |
 
 ### Ryde Me (Ryde): rides
 
@@ -125,3 +147,17 @@ return code `AZ-xxxxxx`.
 Shop → items show yellow "Clubcrud Price" vs normal price → **Add** → Trolley (guide price, Clubcrud savings, bag
 charge) → **Checkout** → pick a day and slot → **Book a slot** → "Slot booked!" with reference `TC-xxxxxx`.
 The Clubcrud tab shows the loyalty card.
+
+### WetHerSpoons (Spoonin) and Greene Kink (GreeneKink): order at your table
+
+Both build from one engine, `Apps/PubKit/PubKit.swift`; each target adds `Apps/<Target>/<Target>Config.swift`
+(brand, pubs, menu, deals) and its own asset catalog. Tabs: Order, Deals, Account.
+
+- **Order:** Home → "Order at your table" → pick a pub (nearest first) → type a table number → **Start order** →
+  menu (chips: Deals, Mains, Burgers, Pub classics, Drinks) → item → optional "Make it a deal" (+ pint, drink choice)
+  → **Add to order** → **View your order** / "Your order" (pub, table, items, total) → **Place order** → "Order placed!".
+- **Today's deals** depend on the real weekday (Settings → "Deals day" can override for testing; reset puts it back).
+- Saturday (demo day), cheapest main + pint: WetHerSpoons **Burger Club £9.25** (burger + pint) vs Greene Kink
+  **Pie, Pint 'n' Pull £11.95** → WetHerSpoons cheaper by £2.70. Traps: WetHerSpoons Brunch Deal £6.49 (tea/coffee
+  only, until 12pm) and Pub Classics "from £7.99" (small portion, no drink); Greene Kink Burger & Soft Drink £9.99
+  (no pint), Steak & Shag "from £14.00", and 2 Mains for £15 (Mon–Thu only).

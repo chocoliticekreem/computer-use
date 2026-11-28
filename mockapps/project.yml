@@ -52,6 +52,41 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EATME"
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  MunchBox:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Apps/Grubroo
+      - path: Apps/MunchBox
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.MunchBox
+        INFOPLIST_KEY_CFBundleDisplayName: "Munch Box"
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: MunchIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MUNCHBOX"
+    dependencies:
+      - target: MunchBoxWidgets
+        embed: true
+  MunchBoxWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/LiveActivityAttributes.swift
+    info:
+      path: Widgets/MunchBox-Info.plist
+      properties:
+        CFBundleDisplayName: "Munch Box"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.MunchBox.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EATME MUNCHBOX"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
   Ryde:
     templates: [MockApp]
     settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Ryde Me", INFOPLIST_KEY_NSSupportsLiveActivities: YES } }
@@ -118,3 +153,25 @@ targets:
   Tesgo:
     templates: [MockApp]
     settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: Tease-co } }
+  Spoonin:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Apps/PubKit
+      - path: Apps/Spoonin
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.Spoonin
+        INFOPLIST_KEY_CFBundleDisplayName: "WetHerSpoons"
+  GreeneKink:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: Apps/PubKit
+      - path: Apps/GreeneKink
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.GreeneKink
+        INFOPLIST_KEY_CFBundleDisplayName: "Greene Kink"

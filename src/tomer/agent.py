@@ -40,6 +40,8 @@ MOCK_APPS = {
     "uber eats": "Munch Box", "deliveroo": "Eat Me", "just eat": "Eat Me", "uber": "Ryde Me",
     "ebay": "FondleBay", "vinted": "Strippd", "evri": "Big Package", "joybuy": "Lingbuy", "bolt": "Bonk",
     "amazon": "Amazin", "tesco": "Tease-co", "popeyes": "Pop Thighs",
+    "jd wetherspoon": "WetHerSpoons", "wetherspoons": "WetHerSpoons", "wetherspoon": "WetHerSpoons", "spoons": "WetHerSpoons",
+    "greene king": "Greene Kink",
 }
 _MOCK_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(MOCK_APPS, key=len, reverse=True)) + r")('s)?\b", re.I)
 
@@ -52,7 +54,8 @@ def mockify(text: str) -> str:
 
 
 if MOCK_MODE:  # the real apps themselves are hard-blocked, the parodies are the only way in
-    OFF_LIMITS |= {k for k in MOCK_APPS if k != "popeyes"}
+    # (skip names that ARE a mock app's name once lowercased, e.g. "wetherspoons" vs "WetHerSpoons")
+    OFF_LIMITS |= {k for k in MOCK_APPS if k != "popeyes" and k not in {v.lower() for v in MOCK_APPS.values()}}
 OFF_LIMITS_MSG = "REFUSED: {app} is off-limits on this phone (the user's rule). Do not open it; call answer."
 OBSERVE_TRIES = 3
 SKIPPED = "SKIPPED: one action per step, re-observe first"
@@ -75,6 +78,9 @@ Rules:
   or call ask_helper to get advice from a second agent that looks at the same screen.
 - If an observation says your last action did not change the screen, the tap missed: aim at the
   centre of the control itself (for text boxes, the grey input field), do not repeat it blindly.
+- If the task names several apps (a comparison), open and read EACH of them during this run before you
+  answer. Never answer prices, totals or statuses from memory, lessons or an earlier run: only from what
+  you saw on screen in this run.
 - When the task is done, or you reached the requested stopping point, call answer with a short
   report of what you saw and did, including any prices or reference numbers on screen."""
 SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMITS))).replace(
@@ -83,7 +89,7 @@ SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMIT
     + ", ".join(sorted(set(MOCK_APPS.values()) - {"Pop Thighs"}))
     + ". They are the stand-ins for the real apps (Eat Me = Deliveroo, Munch Box = Uber Eats, Ryde Me = Uber, "
     "FondleBay = eBay, Strippd = Vinted, Big Package = Evri, Lingbuy = Joybuy, Bonk = Bolt, Amazin = Amazon, "
-    "Tease-co = Tesco). Open them with open_app using these names."
+    "Tease-co = Tesco, WetHerSpoons = Wetherspoons, Greene Kink = Greene King). Open them with open_app using these names."
     if MOCK_MODE else "",
 )
 
@@ -264,6 +270,21 @@ class Run:
     _client: object = None
     _helper_calls: int = 0
     _no_change: int = 0
+    _visited: set = field(default_factory=set)
+    _early_answers: int = 0
+
+    def _required_apps(self) -> set[str]:
+        """Mock apps a comparison task names: each must be opened before answering."""
+        if not MOCK_MODE:
+            return set()
+        t = self.task.lower()
+        return {v for v in set(MOCK_APPS.values()) - {"Pop Thighs"} if re.search(rf"\b{re.escape(v.lower())}", t)}
+
+    def _note_visit(self, name: str, args: dict) -> None:
+        label = str(args.get("name") or args.get("element") or "").lower()
+        for app in self._required_apps():
+            if app.lower() in label and (name == "open_app" or "icon" in label or "app" in label):
+                self._visited.add(app)
 
     def _observe(self) -> dict:
         screen = self.driver.screenshot()
@@ -440,6 +461,12 @@ class Run:
             {"role": "user", "content": self.task},
         ]
         self.emit("start", {"task": self.task, "driver": self.driver.name, "model": MODEL})
+        if os.environ.get("TOMER_START_HOME", "1") != "0":
+            try:  # start from a clean home screen so a leftover app screen can't be mistaken for the answer
+                self.driver.home()
+                time.sleep(0.8)
+            except Exception as e:
+                self.emit("error", {"step": 0, "error": f"home at start failed: {e}"})
         for step in range(1, self.max_steps + 1):
             if self.stop_requested:
                 return self._stopped(step - 1)
@@ -484,12 +511,25 @@ class Run:
                 self.emit("error", {"step": step, "error": f"{name}: {result}"})
             else:
                 self.emit("action", {"step": step, "tool": name, "args": args, "think_s": round(time.time() - t0, 1)})
+                missing = sorted(self._required_apps() - self._visited) if name == "answer" else []
+                if missing and len(self._required_apps()) > 1 and self._early_answers < 2:
+                    self._early_answers += 1
+                    result = (f"NOT DONE: this task compares several apps and you have not opened {', '.join(missing)} "
+                              "in this run. Open it now (open_app), read its screen, then answer with every app.")
+                    self.emit("error", {"step": step, "error": f"answer rejected: {', '.join(missing)} not checked yet"})
+                    self.steps.append({"step": step, "tool": name, "args": args, "result": result})
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                    for extra in calls[1:]:
+                        messages.append({"role": "tool", "tool_call_id": extra.id, "content": SKIPPED})
+                    continue
                 if name == "answer":
                     self._outcome = "success"
                     self.emit("done", {"answer": args.get("content", ""), "steps": step})
                     return args.get("content", "")
                 try:
                     result = self._execute(name, args)
+                    if name in ("open_app", "click") and not str(result).startswith(("ERROR", "REFUSED")):
+                        self._note_visit(name, args)
                 except Exception as e:  # surface driver failures to the model so it can recover
                     result = f"ERROR: {e}"
                     self.emit("error", {"step": step, "error": str(e)})

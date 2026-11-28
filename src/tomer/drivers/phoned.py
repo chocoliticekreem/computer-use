@@ -1,6 +1,9 @@
 import base64
 import io
 import os
+import re
+import subprocess
+import time
 
 import httpx
 from PIL import Image
@@ -8,6 +11,14 @@ from PIL import Image
 from tomer.drivers.base import SCROLLS, Screen
 
 PHONED_URL = os.environ.get("PHONED_URL", "http://127.0.0.1:47802")
+
+# Display name (letters only, lowercase) -> bundle id of our parody demo apps (mockapps/).
+MOCK_BUNDLES = {
+    "eatme": "dev.tomer.mock.Grubroo", "munchbox": "dev.tomer.mock.MunchBox", "rydeme": "dev.tomer.mock.Ryde",
+    "fondlebay": "dev.tomer.mock.FleeBay", "strippd": "dev.tomer.mock.Vented", "bigpackage": "dev.tomer.mock.Nevri",
+    "lingbuy": "dev.tomer.mock.Lingbuy", "bonk": "dev.tomer.mock.Bongo", "amazin": "dev.tomer.mock.Amazin",
+    "teaseco": "dev.tomer.mock.Tesgo", "wetherspoons": "dev.tomer.mock.Spoonin", "greenekink": "dev.tomer.mock.GreeneKink",
+}
 
 
 class PhonedDriver:
@@ -66,4 +77,21 @@ class PhonedDriver:
         self._call("/back")
 
     def open_app(self, name: str) -> None:
-        self._call("/open_app", name=name)
+        try:
+            self._call("/open_app", name=name)
+        except RuntimeError:
+            # Spotlight hasn't always indexed a freshly installed mock app: launch it by bundle id instead.
+            if not self._launch_mock(name):
+                raise
+
+    def _launch_mock(self, name: str) -> bool:
+        bundle = MOCK_BUNDLES.get(re.sub(r"[^a-z]", "", name.lower()))
+        udid = self.phone if self.phone and re.fullmatch(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}", self.phone) else None
+        if not bundle or not udid:
+            return False
+        r = subprocess.run(["xcrun", "devicectl", "device", "process", "launch", "--device", udid,
+                            "--terminate-existing", bundle], capture_output=True, text=True, timeout=30)
+        if r.returncode != 0:
+            return False
+        time.sleep(1.5)
+        return True

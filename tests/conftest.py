@@ -49,6 +49,7 @@ def no_learning(monkeypatch, tmp_path):
     """Unit tests script every model call, so reflection/helper calls stay off unless a test opts in."""
     import tomer.memory as memory
     monkeypatch.setenv("TOMER_LEARN", "0")
+    monkeypatch.setenv("TOMER_START_HOME", "0")
     monkeypatch.setattr(memory, "KNOWLEDGE", tmp_path / "knowledge")
 
 

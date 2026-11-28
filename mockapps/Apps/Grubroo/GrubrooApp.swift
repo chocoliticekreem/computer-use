@@ -1,7 +1,23 @@
 // Eat Me: a parody food-delivery app. Fake restaurants, fake fees, fake refunds.
 import SwiftUI
 
+// The same sources also build "Munch Box" (target MunchBox, compile flag MUNCHBOX): different branding,
+// restaurant order/ETAs and fees, so the same basket costs a different amount in each app.
+#if MUNCHBOX
+let grubBrand = Brand(name: "Munch Box", primary: Color(hex: 0x111111), accent: Color(hex: 0x19C45A))
+let grubHighlight = Color(hex: 0x19C45A)
+let grubWordmark = "munch box"
+let grubTagline = "Open wide."
+let grubServiceInfo = "Helps us run Munch Box and keep the box shut"
+let grubMascot = "We've had a word with the box."
+#else
 let grubBrand = Brand(name: "Eat Me", primary: Color(hex: 0x12B5A6), accent: Color(hex: 0xFF8A3D))
+let grubHighlight = Color(hex: 0x12B5A6)
+let grubWordmark = "eat me"
+let grubTagline = "We come to you."
+let grubServiceInfo = "Helps us run Eat Me and pay for the kangaroo"
+let grubMascot = "We've had a word with the kangaroo."
+#endif
 
 @main struct GrubrooApp: App {
     @StateObject var state = DemoState()
@@ -46,7 +62,7 @@ struct Restaurant: Identifiable, Hashable {
     var allItems: [MenuItem] { menu.flatMap { $0.1 } }
 }
 
-let restaurants: [Restaurant] = [
+let baseRestaurants: [Restaurant] = [
     Restaurant(id: "mcd", name: "McDougal's Old Street", cuisine: "Burgers · American · Breakfast", rating: 4.3, reviews: "500+",
                eta: "15–25 min", distance: "0.4 mi", symbol: "takeoutbag.and.cup.and.straw.fill", color: Color(hex: 0xD9412B),
                tag: "Popular near you", menu: [
@@ -113,11 +129,46 @@ let restaurants: [Restaurant] = [
     ]),
 ]
 
+let popThighs = Restaurant(id: "popthighs", name: "Pop Thighs", cuisine: "Fried chicken · Louisiana-style · Sandwiches",
+                           rating: 4.5, reviews: "700+", eta: "15–25 min", distance: "0.5 mi", symbol: "flame.fill",
+                           color: Color(hex: 0xE5671E), tag: "Crunch first, ask questions later", menu: [
+    ("Sandwiches", [
+        MenuItem(id: "pt-classic", name: "Classic Chicken Sandwich", desc: "Buttermilk-battered thigh, pickles and mayo on a brioche bun. Louisiana-ish.", price: 5.49, symbol: "flame.fill", popular: true),
+        MenuItem(id: "pt-spicy", name: "Spicy Chicken Sandwich", desc: "Same crunch, Cajun spicy mayo. Hot enough to have opinions.", price: 5.79, symbol: "flame"),
+    ]),
+    ("Chicken", [
+        MenuItem(id: "pt-tenders", name: "3pc Tenders", desc: "Three hand-battered tenders with one dip.", price: 5.99, symbol: "circle.grid.cross.fill"),
+    ]),
+    ("Sides", [
+        MenuItem(id: "pt-fries", name: "Cajun Fries", desc: "Seasoned like they owe someone money.", price: 2.69, symbol: "flame"),
+        MenuItem(id: "pt-biscuit", name: "Biscuit", desc: "A buttery American scone. Do not put jam on it. Or do.", price: 1.49, symbol: "circle.fill"),
+    ]),
+])
+
+#if MUNCHBOX
+// Munch Box: different shop order and slightly different ETAs for the same restaurants.
+let restaurants: [Restaurant] = {
+    let eta: [String: String] = ["popthighs": "20–30 min", "mcd": "15–30 min", "nandos": "30–45 min", "wok": "25–35 min",
+                                 "pret": "10–25 min", "kebab": "35–50 min", "greg": "15–25 min"]
+    let order = ["nandos", "popthighs", "wok", "mcd", "kebab", "pret", "greg"]
+    let all = baseRestaurants + [popThighs]
+    return order.compactMap { id in
+        guard var r = all.first(where: { $0.id == id }) else { return nil }
+        if let e = eta[id] { r.eta = e }
+        if id == "popthighs" { r.tag = "£1.00 off delivery" }
+        return r
+    }
+}()
+#else
+let restaurants: [Restaurant] = [baseRestaurants[0], popThighs] + baseRestaurants.dropFirst()
+#endif
+
 // MARK: - Photos (asset catalog slugs)
 
 let restaurantPhoto: [String: String] = [
     "mcd": "hero-mcdougals", "nandos": "hero-nandoish", "wok": "hero-wokthisway",
     "pret": "hero-pretamangle", "kebab": "chicken-wrap", "greg": "salad",
+    "popthighs": "nuggets",
 ]
 
 let itemPhoto: [String: String] = [
@@ -127,6 +178,7 @@ let itemPhoto: [String: String] = [
     "chow": "noodles-box", "singapore": "hero-wokthisway", "rolls": "noodles-box",
     "blt": "hero-pretamangle", "tuna": "salad",
     "doner": "chicken-wrap", "halloumi": "fries",
+    "pt-classic": "burger-meal", "pt-spicy": "chicken-wrap", "pt-tenders": "nuggets", "pt-fries": "fries",
 ]
 
 extension Restaurant {
@@ -144,7 +196,7 @@ func restaurantNamed(_ name: String) -> Restaurant? { restaurants.first { $0.nam
 struct GrubPhoto: View {
     var name: String?
     var symbol: String = "fork.knife"
-    var color: Color = Color(hex: 0x12B5A6)
+    var color: Color = grubHighlight
     var width: CGFloat? = nil
     var height: CGFloat
     var corner: CGFloat = 12
@@ -173,14 +225,29 @@ struct Fees {
     var subtotal: Double
     var account: AccountType
 
+    #if MUNCHBOX
+    // Munch Box: cheaper delivery (with a £1.00 promo off it) but a chunkier service fee.
+    var deliveryBase: Double {
+        switch account { case .new: return 0.99; case .loyal: return 1.99; case .lapsed: return 1.49 }
+    }
+    var promo: Double { min(1.00, deliveryBase) }
+    var serviceRate: Double {
+        switch account { case .new: return 0.10; case .loyal: return 0.15; case .lapsed: return 0.12 }
+    }
+    var service: Double { (subtotal * serviceRate * 100).rounded() / 100 + (account == .loyal ? 1.00 : 0.50) }
+    #else
     // "Loyal" customers quietly pay a bit more; "Lapsed" get a win-back discount. The demo's whole point.
-    var delivery: Double {
+    var deliveryBase: Double {
         switch account { case .new: return 0.99; case .loyal: return 2.79; case .lapsed: return 1.49 }
     }
+    var promo: Double { 0 }
     var serviceRate: Double {
         switch account { case .new: return 0.05; case .loyal: return 0.12; case .lapsed: return 0.08 }
     }
     var service: Double { (subtotal * serviceRate * 100).rounded() / 100 + (account == .loyal ? 0.50 : 0) }
+    #endif
+    /// Delivery fee actually charged (after any promo).
+    var delivery: Double { ((deliveryBase - promo) * 100).rounded() / 100 }
     var smallOrder: Double { subtotal > 0 && subtotal < 12 ? ((12 - subtotal) * 100).rounded() / 100 : 0 }
     var total: Double { subtotal + delivery + service + smallOrder }
 }
@@ -327,11 +394,11 @@ struct GrubHome: View {
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 0) {
-                            Text("eat me").font(.system(size: 26, weight: .heavy, design: .rounded))
-                            Text("We come to you.").font(.caption.weight(.semibold)).opacity(0.9)
+                            Text(grubWordmark).font(.system(size: 26, weight: .heavy, design: .rounded))
+                            Text(grubTagline).font(.caption.weight(.semibold)).opacity(0.9)
                         }
                     }
-                    SearchField(placeholder: "Search Eat Me", text: $query)
+                    SearchField(placeholder: "Search \(grubBrand.name)", text: $query)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
@@ -363,7 +430,7 @@ struct GrubHome: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(["Offers", "Under 30 min", "Rating 4.5+", "Free delivery", "Eat Me Plus"], id: \.self) { f in
+                            ForEach(["Offers", "Under 30 min", "Rating 4.5+", "Free delivery", "\(grubBrand.name) Plus"], id: \.self) { f in
                                 Text(f).font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 14).frame(height: 36)
                                     .background(Color.white, in: Capsule())
@@ -373,7 +440,7 @@ struct GrubHome: View {
                         .padding(.horizontal, 16).padding(.top, 14)
                     }
 
-                    InfoBanner(icon: "gift.fill", title: "Eat Me Plus: free delivery*",
+                    InfoBanner(icon: "gift.fill", title: "\(grubBrand.name) Plus: free delivery*",
                                message: "*On orders over £25. Delivery fees still apply. Terms are long.", color: brand.accent)
                         .padding(.top, 12)
                 }
@@ -431,7 +498,7 @@ struct GrubHeroCarousel: View {
         .frame(height: 172)
         HStack(spacing: 6) {
             ForEach(0..<slides.count, id: \.self) { i in
-                Capsule().fill(i == page ? Color(hex: 0x12B5A6) : Color.black.opacity(0.18))
+                Capsule().fill(i == page ? grubHighlight : Color.black.opacity(0.18))
                     .frame(width: i == page ? 18 : 7, height: 7)
             }
         }
@@ -450,7 +517,7 @@ struct RestaurantCard: View {
             ZStack(alignment: .topLeading) {
                 GrubPhoto(name: r.photo, symbol: r.symbol, color: r.color, height: 160, corner: 0)
                 HStack {
-                    if let tag = r.tag { Badge(text: tag, color: Color(hex: 0x12B5A6), filled: true) }
+                    if let tag = r.tag { Badge(text: tag, color: grubHighlight, filled: true) }
                     Spacer()
                     Image(systemName: "heart").font(.subheadline.weight(.bold)).foregroundStyle(.primary)
                         .frame(width: 34, height: 34).background(.white, in: Circle())
@@ -482,7 +549,7 @@ struct RestaurantCard: View {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Color(hex: 0x12B5A6), in: Capsule())
+                    .background(grubHighlight, in: Capsule())
                 }
                 Text(r.cuisine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 6) {
@@ -546,7 +613,7 @@ struct RestaurantView: View {
                     Text(r.cuisine).foregroundStyle(.secondary)
                     HStack(spacing: 14) {
                         Label(String(format: "%.1f (%@)", r.rating, r.reviews), systemImage: "star.fill")
-                            .foregroundStyle(Color(hex: 0x12B5A6))
+                            .foregroundStyle(grubHighlight)
                         Label(r.eta, systemImage: "clock")
                         Label(r.distance, systemImage: "location")
                     }
@@ -645,10 +712,15 @@ struct FeeBreakdown: View {
     var body: some View {
         VStack(spacing: 0) {
             PriceLine(label: "Subtotal", value: gbp(fees.subtotal))
-            PriceLine(label: "Delivery fee", value: gbp(fees.delivery),
-                      info: fees.account == .new ? "New customer offer" : nil)
+            if fees.promo > 0 {
+                PriceLine(label: "Delivery fee", value: gbp(fees.delivery),
+                          info: "Promo applied: \(gbp(fees.promo)) off delivery", strike: gbp(fees.deliveryBase))
+            } else {
+                PriceLine(label: "Delivery fee", value: gbp(fees.delivery),
+                          info: fees.account == .new ? "New customer offer" : nil)
+            }
             PriceLine(label: "Service fee", value: gbp(fees.service),
-                      info: "Helps us run Eat Me and pay for the kangaroo")
+                      info: grubServiceInfo)
             PriceLine(label: "Small order fee", value: gbp(fees.smallOrder),
                       info: fees.smallOrder > 0 ? "Added to orders under £12.00. Add \(gbp(fees.smallOrder)) more to remove it."
                                                 : "Not applied: order is £12.00 or more")
@@ -979,7 +1051,7 @@ struct MissingItemsView: View {
         }
         .fullScreenCover(isPresented: Binding(get: { done != nil }, set: { if !$0 { done = nil } })) {
             ConfirmationView(title: "Refund requested",
-                             message: "Sorry about that. \(done?.0 ?? "") will go back to your Visa •••• 4242 within 3–5 working days. We've had a word with the kangaroo.",
+                             message: "Sorry about that. \(done?.0 ?? "") will go back to your Visa •••• 4242 within 3–5 working days. \(grubMascot)",
                              reference: done?.1, amount: done?.0, amountLabel: "Refund amount") {
                 done = nil
                 popToRoot()
@@ -1008,7 +1080,7 @@ struct GrubAccount: View {
             Section {
                 RowCell(icon: "creditcard", title: "Payment methods", subtitle: "Visa •••• 4242", chevron: false)
                 RowCell(icon: "mappin.and.ellipse", title: "Saved addresses", subtitle: "Home · 12 Old Street", chevron: false)
-                RowCell(icon: "star.circle", title: "Eat Me Plus", subtitle: "Not subscribed", chevron: false)
+                RowCell(icon: "star.circle", title: "\(grubBrand.name) Plus", subtitle: "Not subscribed", chevron: false)
                 RowCell(icon: "questionmark.circle", title: "Help", chevron: false)
                 NavigationLink(value: GrubRoute.settings) { RowCell(icon: "gearshape.fill", title: "Settings", chevron: false) }
             }

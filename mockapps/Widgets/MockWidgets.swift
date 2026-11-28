@@ -78,7 +78,11 @@ struct RydeLiveActivity: Widget {
 // MARK: - Eat Me
 
 struct EatMeLiveActivity: Widget {
+    #if MUNCHBOX
+    static let teal = Color(red: 0.10, green: 0.77, blue: 0.35)   // Munch Box green
+    #else
     static let teal = Color(red: 0.08, green: 0.78, blue: 0.71)
+    #endif
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: EatMeActivityAttributes.self) { ctx in
             VStack(alignment: .leading, spacing: 10) {

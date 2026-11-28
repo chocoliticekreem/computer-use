@@ -84,3 +84,11 @@ def test_ask_helper_tool(driver, script, monkeypatch):
     run = Run("t", driver, lambda k, d: None, lambda s: False)
     assert run.run() == "ok"
     assert run.steps[0]["result"] == "HELPER: advice for where is the box?\n(Reminder: never tap send/pay/submit/confirm directly; use the submit tool.)"
+
+
+def test_comparison_cannot_answer_before_opening_every_app(driver, script):
+    client = script([[("open_app", {"name": "Greene Kink"})], [("answer", {"content": "GK only"})],
+                     [("open_app", {"name": "WetHerSpoons"})], [("answer", {"content": "both"})]])
+    run = Run("Compare Spoons and Greene King deals", driver, lambda k, d: None, lambda s: False)
+    assert run.run() == "both"
+    assert any("NOT DONE" in str(m.get("content")) for m in client.requests[-1] if m["role"] == "tool")

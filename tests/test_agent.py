@@ -336,6 +336,8 @@ def test_mentions_of_off_limits_words_still_allowed(label):
 def test_real_apps_are_swapped_for_mock_apps(driver, script):
     assert agent.mockify("Popeyes on Uber Eats vs Deliveroo, then Uber") == "Pop Thighs on Munch Box vs Eat Me, then Ryde Me"
     assert agent._off_limits("Deliveroo") and agent._off_limits("Uber Eats app")
+    for mock in set(agent.MOCK_APPS.values()):  # every mock app stays reachable
+        assert not agent._off_limits(mock), mock
     client = script([[("open_app", {"name": "Deliveroo"})], [("write", {"content": "Popeyes"})],
                      [("answer", {"content": "ok"})]])
     run, _, events = make_run(driver)

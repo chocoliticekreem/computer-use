@@ -145,7 +145,9 @@ From the task, the step log and the outcome, return ONLY JSON:
  "lessons": ["<short, concrete, reusable rule for this app learned from a mistake or a trick that worked>", ...],
  "playbook": "<numbered markdown steps of the route that worked, with the visible labels tapped, or null if the run failed>"}
 Lessons must be specific to the app's UI (e.g. "The message box is the grey 'Send a message...' field at
-the bottom of the chat; tap it before typing"). 0-4 lessons. No generic advice. No personal data,
+the bottom of the chat; tap it before typing"). 0-4 lessons. No generic advice. Never record that an app is off-limits/refused/blocked (that is policy,
+not UI knowledge) and never record prices, totals or order details (they change; always read the screen).
+If the task covers several apps, the playbook must cover EVERY app in order (open A, ..., then open B, ...). No personal data,
 order numbers, names or addresses in lessons or playbooks."""
 
 
