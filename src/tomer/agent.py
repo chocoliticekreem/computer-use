@@ -41,7 +41,7 @@ MOCK_APPS = {
     "ebay": "FondleBay", "vinted": "Strippd", "evri": "Big Package", "joybuy": "Lingbuy", "bolt": "Bonk",
     "amazon": "Amazin", "tesco": "Tease-co", "popeyes": "Pop Thighs",
     "jd wetherspoon": "WetHerSpoons", "wetherspoons": "WetHerSpoons", "wetherspoon": "WetHerSpoons", "spoons": "WetHerSpoons",
-    "greene king": "Greene Kink",
+    "greene king": "Greene Kink", "lyft": "Pull",
 }
 _MOCK_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(MOCK_APPS, key=len, reverse=True)) + r")('s)?\b", re.I)
 
@@ -78,6 +78,9 @@ Rules:
   or call ask_helper to get advice from a second agent that looks at the same screen.
 - If an observation says your last action did not change the screen, the tap missed: aim at the
   centre of the control itself (for text boxes, the grey input field), do not repeat it blindly.
+- You only remember the last 3 screenshots. Whenever you reach a screen with numbers you need later
+  (a basket total, fees, a deal price, a delivery date), call note with ALL of them before moving on.
+  Build your final answer from your notes.
 - If the task names several apps (a comparison), open and read EACH of them during this run before you
   answer. Never answer prices, totals or statuses from memory, lessons or an earlier run: only from what
   you saw on screen in this run.
@@ -89,7 +92,7 @@ SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMIT
     + ", ".join(sorted(set(MOCK_APPS.values()) - {"Pop Thighs"}))
     + ". They are the stand-ins for the real apps (Eat Me = Deliveroo, Munch Box = Uber Eats, Ryde Me = Uber, "
     "FondleBay = eBay, Strippd = Vinted, Big Package = Evri, Lingbuy = Joybuy, Bonk = Bolt, Amazin = Amazon, "
-    "Tease-co = Tesco, WetHerSpoons = Wetherspoons, Greene Kink = Greene King). Open them with open_app using these names."
+    "Tease-co = Tesco, WetHerSpoons = Wetherspoons, Greene Kink = Greene King, Pull = Lyft). Open them with open_app using these names."
     if MOCK_MODE else "",
 )
 
@@ -199,6 +202,19 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "note",
+            "description": "Write down facts you can see right now (prices, every fee, totals, promos, dates, "
+            "reference numbers) so you still have them later. Old screenshots are forgotten; notes are not.",
+            "parameters": {
+                "type": "object",
+                "properties": {"content": {"type": "string", "description": "e.g. 'Munch Box basket: subtotal £5.49, delivery £0.99 (was £1.99), service £1.82, small order £6.51, total £14.81'"}},
+                "required": ["content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "ask_helper",
             "description": "Ask a second, more careful agent for advice when stuck. It sees the current screen "
             "and your recent actions and replies with what to do next.",
@@ -271,6 +287,7 @@ class Run:
     _helper_calls: int = 0
     _no_change: int = 0
     _visited: set = field(default_factory=set)
+    notes: list = field(default_factory=list)
     _img: object = None
     _last_tap: tuple | None = None
     _early_answers: int = 0
@@ -408,6 +425,9 @@ class Run:
             return "waited"
         if name == "ask_helper":
             return "HELPER: " + self._helper(str(args.get("question", "")))
+        if name == "note":
+            self.notes.append(str(args.get("content", "")))
+            return "noted. Your notes so far:\n" + "\n".join(f"- {n}" for n in self.notes)
         return f"unknown tool {name}"
 
     def _observe_retrying(self, step: int) -> dict | str:
@@ -499,7 +519,7 @@ class Run:
         if os.environ.get("TOMER_START_HOME", "1") != "0":
             try:  # start from a clean home screen so a leftover app screen can't be mistaken for the answer
                 self.driver.home()
-                time.sleep(0.8)
+                time.sleep(2.0)  # let the home animation finish so the first screenshot isn't the last app
             except Exception as e:
                 self.emit("error", {"step": 0, "error": f"home at start failed: {e}"})
         for step in range(1, self.max_steps + 1):

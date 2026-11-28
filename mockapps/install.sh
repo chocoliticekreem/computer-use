@@ -15,7 +15,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 # Every target in project.yml, in demo priority order (target names; display names are in README.md).
-ALL_APPS=(Grubroo MunchBox Ryde FleeBay Vented Nevri Lingbuy Bongo Amazin Tesgo Spoonin GreeneKink)
+ALL_APPS=(Grubroo MunchBox Ryde Pull FleeBay Vented Nevri Lingbuy Bongo Amazin Tesgo Spoonin GreeneKink)
 
 ALL_DEVICES=0
 DEVICES=()

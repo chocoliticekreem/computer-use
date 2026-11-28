@@ -1,8 +1,73 @@
 // Ryde: a parody ride-hailing app. "Ryde or die." No cars will arrive.
+// The Pull target ("Get picked up.") compiles this same file with the PULL flag: pink branding, its own tiers,
+// driver and fares, same flow and labels.
 import SwiftUI
 
+/// Per-app strings and colours (Ryde Me vs Pull).
+enum RydeCfg {
+    #if PULL
+    static let appName = "Pull"
+    static let tagline = "Get picked up."
+    static let pink = Color(hex: 0xE5197F)
+    static let tint: Color = pink
+    static let promoGradient = [Color(hex: 0x9E0F5A), Color(hex: 0xFF4FA8)]
+    static let defaultTier = "Pull"
+    static let driver = "Sharon"
+    static let driverLine = "Sharon · 4.93 ★"
+    static let car = "Kia Niro-ish · Pink"
+    static let plate = "PU11 ME"
+    static let plateColor = Color(hex: 0xFFD400)
+    static let trips = "5,102 trips · 4 yrs on Pull"
+    static let ways = "Ways to pull"
+    static let cash = "Pull Cash £0.00"
+    static let busyHint = "Some rides have surge pricing. Wait & Save or the tandem are cheaper."
+    static let suggestions = [("Ride", "car-compact"), ("Lux", "car-executive"), ("XL", "car-minivan"), ("Tandem", "bicycle")]
+    static let nearby = "6 pinks nearby"
+    #else
+    static let appName = "Ryde Me"
+    static let tagline = "Ryde or die."
+    static let tint: Color = .black
+    static let promoGradient = [Color(hex: 0x1C6B48), Color(hex: 0x2BD37A)]
+    static let defaultTier = "RydeX"
+    static let driver = "Gary"
+    static let driverLine = "Gary · 4.91 ★"
+    static let car = "Toyota Prius-ish · Silver"
+    static let plate = "LR19 RYD"
+    static let plateColor = Color(hex: 0xFFD400)
+    static let trips = "8,214 trips · 6 yrs on Ryde"
+    static let ways = "Ways to ryde"
+    static let cash = "Ryde Cash £0.00"
+    static let busyHint = "Some rides have surge pricing. Wait & Save or the donkey are cheaper."
+    static let suggestions = [("Ride", "car-compact"), ("Reserve", "car-executive"), ("XL", "car-minivan"), ("Donkey", "donkey")]
+    static let nearby = "4 cars nearby"
+    #endif
+}
+
+#if PULL
+let rydeBrand = Brand(name: "Pull", primary: RydeCfg.pink, accent: Color(hex: 0xFF4FA8),
+                      background: Color(hex: 0xFBF1F6))
+#else
 let rydeBrand = Brand(name: "Ryde Me", primary: Color(hex: 0x111111), accent: Color(hex: 0x2BD37A),
                       background: Color(hex: 0xF3F3F3))
+#endif
+
+/// Per-launch market conditions: picked once when the app starts, so prices are stable within a session but
+/// differ between launches (and between Ryde Me and Pull, which roll their own).
+enum Market {
+    private static var rng = SystemRandomNumberGenerator()
+    /// Surge multiplier applied to tiers flagged `surge` (1.0 = no surge today).
+    static let surge: Double = [1.0, 1.0, 1.1, 1.25, 1.5].randomElement(using: &rng)!
+    /// Promo percentage off tiers flagged `promo` (0 = no promo today).
+    static let promoPct: Int = [0, 0, 10, 15, 20].randomElement(using: &rng)!
+    /// Base fare jitter in pounds, added to every trip before multipliers.
+    static let baseJitter: Double = [-0.60, -0.30, 0, 0, 0.30, 0.50, 0.90].randomElement(using: &rng)!
+
+    static var surgeLabel: String {
+        let twoDp = Int((surge * 100).rounded()) % 10 != 0
+        return "Surge " + String(format: twoDp ? "%.2f×" : "%.1f×", surge)
+    }
+    static var promoLabel: String { "\(promoPct)% off" }
+}
 
 @main struct RydeApp: App {
     @StateObject var state = DemoState()
@@ -11,7 +76,7 @@ let rydeBrand = Brand(name: "Ryde Me", primary: Color(hex: 0x111111), accent: Co
             RydeRoot()
                 .environmentObject(state)
                 .environment(\.brand, rydeBrand)
-                .tint(.black)
+                .tint(RydeCfg.tint)
         }
     }
 }
@@ -47,6 +112,15 @@ struct RideOption: Identifiable, Hashable {
     var photo = "car-compact"
 }
 
+#if PULL
+let rideOptions: [RideOption] = [
+    RideOption(name: "Pull", blurb: "Everyday rides, pink moustache optional", seats: 4, mult: 1.0, etaMin: 4, icon: "car.fill", promo: true, photo: "car-compact"),
+    RideOption(name: "Pull Wait & Save", blurb: "Hang about a bit. Save a bit.", seats: 4, mult: 0.78, etaMin: 14, icon: "hourglass", photo: "car-sedan"),
+    RideOption(name: "Pull XL", blurb: "Room for the whole hen do", seats: 6, mult: 1.55, etaMin: 7, icon: "bus.fill", surge: true, photo: "car-minivan"),
+    RideOption(name: "Pull Lux", blurb: "Leather seats. Driver calls you 'love'.", seats: 4, mult: 2.20, etaMin: 9, icon: "car.rear.fill", surge: true, photo: "car-executive"),
+    RideOption(name: "Pull Tandem", blurb: "You pedal at the back. Bring calves.", seats: 1, mult: 0.30, etaMin: 25, icon: "bicycle", photo: "bicycle"),
+]
+#else
 let rideOptions: [RideOption] = [
     RideOption(name: "RydeX", blurb: "Affordable everyday rides", seats: 4, mult: 1.0, etaMin: 3, icon: "car.fill", promo: true, photo: "car-compact"),
     RideOption(name: "Wait & Save", blurb: "Wait a bit. Save a bit. Ponder life.", seats: 4, mult: 0.82, etaMin: 12, icon: "hourglass", photo: "car-sedan"),
@@ -55,11 +129,26 @@ let rideOptions: [RideOption] = [
     RideOption(name: "Ryde Exec", blurb: "Black cars. Driver judges you silently.", seats: 4, mult: 2.35, etaMin: 7, icon: "car.rear.fill", photo: "car-executive"),
     RideOption(name: "Ryde Donkey", blurb: "Slow but scenic. Carrot tip not included.", seats: 1, mult: 0.25, etaMin: 45, icon: "hare.fill", photo: "donkey"),
 ]
+#endif
 
+func isSurging(_ o: RideOption) -> Bool { o.surge && Market.surge > 1.0 }
+func hasPromo(_ o: RideOption) -> Bool { o.promo && Market.promoPct > 0 }
+
+/// Pre-promo fare (includes surge). Pull: lower booking fee, cheaper per mile, dearer per minute.
 func fare(_ o: RideOption, _ p: Place) -> Double {
+    #if PULL
+    let base = 2.40 + p.miles * 1.38 + Double(p.minutes) * 0.27
+    #else
     let base = 3.0 + p.miles * 1.55 + Double(p.minutes) * 0.22
-    let surge = o.surge ? 1.4 : 1.0
-    return ((base * o.mult * surge) * 100).rounded() / 100
+    #endif
+    let surge = o.surge ? Market.surge : 1.0
+    return (max(2.5, (base + Market.baseJitter) * o.mult * surge) * 100).rounded() / 100
+}
+
+/// What the rider pays (after promo).
+func finalFare(_ o: RideOption, _ p: Place) -> Double {
+    let f = fare(o, p)
+    return hasPromo(o) ? ((f * (1 - Double(Market.promoPct) / 100)) * 100).rounded() / 100 : f
 }
 
 func clock(plus minutes: Int) -> String {
@@ -100,7 +189,7 @@ struct RydeRoot: View {
         case .searching(let p, let o): SearchingView(place: places.first { $0.name == p }!, option: rideOptions.first { $0.name == o }!)
         case .settings: DemoSettingsView()
         case .chat:
-            ChatView(key: "chat.driver", title: "Gary · Toyota Prius-ish", seed: [
+            ChatView(key: "chat.driver", title: "\(RydeCfg.driver) · \(RydeCfg.car)", seed: [
                 ChatMessage(text: "Hi, I'm on my way. Are you the one waving?", mine: false, time: "Now"),
             ], placeholder: "Send a message...")
         }
@@ -114,13 +203,13 @@ struct RydeHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Ryde Me").font(.system(size: 36, weight: .heavy))
-                    Text("Ryde or die.").font(.subheadline.italic()).foregroundStyle(.secondary)
+                    Text(RydeCfg.appName).font(.system(size: 36, weight: .heavy))
+                    Text(RydeCfg.tagline).font(.subheadline.italic()).foregroundStyle(.secondary)
                     Spacer()
                 }
                 .padding(.horizontal, 20).padding(.top, 8)
 
-                FakeMap(label: "4 cars nearby", pickup: "You · Old Street")
+                FakeMap(label: RydeCfg.nearby, pickup: "You · Old Street")
                     .frame(height: 170)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .padding(.horizontal, 16)
@@ -158,7 +247,7 @@ struct RydeHome: View {
 
                 Text("Suggestions").font(.title3.weight(.bold)).padding(.horizontal, 20)
                 HStack(spacing: 10) {
-                    ForEach([("Ride", "car-compact"), ("Reserve", "car-executive"), ("XL", "car-minivan"), ("Donkey", "donkey")], id: \.0) { s in
+                    ForEach(RydeCfg.suggestions, id: \.0) { s in
                         VStack(spacing: 6) {
                             Image(s.1).resizable().scaledToFill()
                                 .frame(maxWidth: .infinity).frame(height: 58).clipped()
@@ -169,15 +258,15 @@ struct RydeHome: View {
                 }
                 .padding(.horizontal, 16)
 
-                Text("Ways to ryde").font(.title3.weight(.bold)).padding(.horizontal, 20)
+                Text(RydeCfg.ways).font(.title3.weight(.bold)).padding(.horizontal, 20)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(rideOptions.prefix(5)) { o in
                             VStack(alignment: .leading, spacing: 6) {
                                 ZStack(alignment: .topLeading) {
                                     RydePhoto(name: o.photo, w: 200, h: 112, radius: 14)
-                                    if o.promo { Badge(text: "20% off", color: Color(hex: 0x1C8A55), filled: true).padding(8) }
-                                    else if o.surge { Badge(text: "Busy", color: .orange, filled: true).padding(8) }
+                                    if hasPromo(o) { Badge(text: Market.promoLabel, color: Color(hex: 0x1C8A55), filled: true).padding(8) }
+                                    else if isSurging(o) { Badge(text: "Busy", color: .orange, filled: true).padding(8) }
                                 }
                                 Text(o.name).font(.headline)
                                 Text(o.blurb).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -189,10 +278,15 @@ struct RydeHome: View {
                 }
 
                 ZStack(alignment: .leading) {
-                    LinearGradient(colors: [Color(hex: 0x1C6B48), Color(hex: 0x2BD37A)], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(colors: RydeCfg.promoGradient, startPoint: .leading, endPoint: .trailing)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("20% off your next 3 RydeX trips").font(.title3.weight(.bold))
-                        Text("Promo applied automatically. Expires when we feel like it.").font(.subheadline)
+                        if Market.promoPct > 0 {
+                            Text("\(Market.promoPct)% off your next 3 \(RydeCfg.defaultTier) trips").font(.title3.weight(.bold))
+                            Text("Promo applied automatically. Expires when we feel like it.").font(.subheadline)
+                        } else {
+                            Text("Invite a mate, get £5 off").font(.title3.weight(.bold))
+                            Text("No promos today. Prices are what they are.").font(.subheadline)
+                        }
                     }
                     .foregroundStyle(.white).padding(18)
                 }
@@ -335,7 +429,7 @@ struct FakeMap: View {
 struct RideOptionsView: View {
     var place: Place
     @EnvironmentObject var nav: RydeNav
-    @State private var selected = "RydeX"
+    @State private var selected = RydeCfg.defaultTier
     @State private var confirming = false
 
     var body: some View {
@@ -347,9 +441,11 @@ struct RideOptionsView: View {
                 VStack(spacing: 0) {
                     Capsule().fill(Color.gray.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 8)
                     Text("Choose a ride").font(.title3.weight(.bold)).padding(.vertical, 8)
-                    InfoBanner(icon: "bolt.fill", title: "Busy area · Fares are higher than usual",
-                               message: "Some rides have surge pricing. Wait & Save or the donkey are cheaper.", color: .orange)
-                        .padding(.bottom, 8)
+                    if Market.surge > 1.0 {
+                        InfoBanner(icon: "bolt.fill", title: "Busy area · Fares are higher than usual",
+                                   message: RydeCfg.busyHint, color: .orange)
+                            .padding(.bottom, 8)
+                    }
                     ForEach(rideOptions) { o in
                         Button { selected = o.name } label: { optionRow(o) }.buttonStyle(.plain)
                     }
@@ -362,7 +458,7 @@ struct RideOptionsView: View {
             BottomBar {
                 HStack {
                     Image(systemName: "creditcard.fill")
-                    Text("Visa •••• 4242 · Promo 20% off RydeX").font(.subheadline.weight(.semibold))
+                    Text(Market.promoPct > 0 ? "Visa •••• 4242 · Promo \(Market.promoPct)% off \(RydeCfg.defaultTier)" : "Visa •••• 4242").font(.subheadline.weight(.semibold))
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
                 }
@@ -384,8 +480,8 @@ struct RideOptionsView: View {
                 RowCell(icon: "figure.wave", iconColor: .black, title: "Old Street Station, Exit 2",
                         subtitle: "Stand by the coffee cart. Look approachable.", chevron: false)
                 Divider()
-                PriceLine(label: "\(option.name) to \(place.name)", value: gbp(fare(option, place) * (option.promo ? 0.8 : 1)), bold: true,
-                          info: option.surge ? "Includes surge (busy area)" : (option.promo ? "20% promo applied" : nil))
+                PriceLine(label: "\(option.name) to \(place.name)", value: gbp(finalFare(option, place)), bold: true,
+                          info: isSurging(option) ? "Includes \(Market.surgeLabel.lowercased()) (busy area)" : (hasPromo(option) ? "\(Market.promoPct)% promo applied" : nil))
                 Spacer()
                 PrimaryButton("Confirm pickup") {
                     confirming = false
@@ -408,11 +504,11 @@ struct RideOptionsView: View {
                     Image(systemName: "person.fill").font(.caption)
                     Text("\(o.seats)").font(.subheadline)
                 }
-                if o.surge || o.promo {
+                if isSurging(o) || hasPromo(o) || o.name == RydeCfg.defaultTier {
                     HStack(spacing: 6) {
-                        if o.surge { Badge(text: "Surge 1.4×", color: .orange) }
-                        if o.promo { Badge(text: "20% off", color: Color(hex: 0x1C8A55)) }
-                        if o.name == "RydeX" { Badge(text: "Fastest", color: .blue) }
+                        if isSurging(o) { Badge(text: Market.surgeLabel, color: .orange) }
+                        if hasPromo(o) { Badge(text: Market.promoLabel, color: Color(hex: 0x1C8A55)) }
+                        if o.name == RydeCfg.defaultTier { Badge(text: "Fastest", color: .blue) }
                     }
                 }
                 Text("\(clock(plus: o.etaMin + place.minutes)) drop-off · \(o.etaMin) min away").font(.subheadline)
@@ -420,8 +516,8 @@ struct RideOptionsView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                if o.promo {
-                    Text(gbp(price * 0.8)).font(.headline)
+                if hasPromo(o) {
+                    Text(gbp(finalFare(o, place))).font(.headline)
                     Text(gbp(price)).font(.caption).strikethrough().foregroundStyle(.secondary)
                 } else {
                     Text(gbp(price)).font(.headline)
@@ -429,7 +525,7 @@ struct RideOptionsView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12).stroke(isSel ? Color.black : Color.clear, lineWidth: 2.5))
+        .background(RoundedRectangle(cornerRadius: 12).stroke(isSel ? RydeCfg.tint : Color.clear, lineWidth: 2.5))
         .background(isSel ? Color(hex: 0xF6F6F6) : .white, in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 10).padding(.vertical, 2)
         .contentShape(Rectangle())
@@ -463,27 +559,27 @@ struct SearchingView: View {
                             Text("Connecting you with nearby \(option.name) drivers").foregroundStyle(.secondary)
                         }
                     }
-                    ProgressView().progressViewStyle(.linear).tint(.black)
+                    ProgressView().progressViewStyle(.linear).tint(RydeCfg.tint)
                 } else {
-                    Text("Gary is on the way").font(.title2.weight(.bold))
+                    Text("\(RydeCfg.driver) is on the way").font(.title2.weight(.bold))
                     HStack(spacing: 14) {
                         Image("avatar-1").resizable().scaledToFill().frame(width: 54, height: 54).clipShape(Circle())
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Gary · 4.91 ★").font(.headline)
-                            Text("Toyota Prius-ish · Silver").foregroundStyle(.secondary)
-                            Text("8,214 trips · 6 yrs on Ryde").font(.caption).foregroundStyle(.secondary)
+                            Text(RydeCfg.driverLine).font(.headline)
+                            Text(RydeCfg.car).foregroundStyle(.secondary)
+                            Text(RydeCfg.trips).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         VStack(spacing: 6) {
                             RydePhoto(name: option.photo, w: 74, h: 44, radius: 8)
-                            Text("LR19 RYD").font(.subheadline.monospaced().weight(.bold)).padding(.horizontal, 6).padding(.vertical, 4)
-                            .background(Color(hex: 0xFFD400), in: RoundedRectangle(cornerRadius: 6))
+                            Text(RydeCfg.plate).font(.subheadline.monospaced().weight(.bold)).padding(.horizontal, 6).padding(.vertical, 4)
+                            .background(RydeCfg.plateColor, in: RoundedRectangle(cornerRadius: 6))
                         }
                     }
                     NavigationLink(value: RydeRoute.chat) {
                         HStack {
                             Image(systemName: "message.fill")
-                            Text("Send a message to Gary")
+                            Text("Send a message to \(RydeCfg.driver)")
                             Spacer()
                         }
                         .padding(.horizontal, 16).frame(height: 52)
@@ -492,7 +588,7 @@ struct SearchingView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                PriceLine(label: "\(option.name) to \(place.name)", value: gbp(fare(option, place) * (option.promo ? 0.8 : 1)))
+                PriceLine(label: "\(option.name) to \(place.name)", value: gbp(finalFare(option, place)))
                 Spacer()
                 SecondaryButton(matched ? "Cancel ride" : "Cancel") { askCancel = true }
             }
@@ -503,7 +599,7 @@ struct SearchingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true }
-            RydeLive.start(place: place, option: option, price: gbp(fare(option, place) * (option.promo ? 0.8 : 1)))
+            RydeLive.start(place: place, option: option, price: gbp(finalFare(option, place)))
             DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
                 withAnimation { matched = true }
                 RydeLive.matched()
@@ -523,10 +619,17 @@ struct RydeActivity: View {
     var body: some View {
         List {
             Section("Past") {
+                #if PULL
+                RowCell(icon: "car.fill", iconColor: .black, title: "King's Cross St Pancras", subtitle: "Thu 26 Nov · 19:05 · Pull", trailing: "£10.95", chevron: false)
+                RowCell(icon: "car.rear.fill", iconColor: .black, title: "Shoreditch High Street", subtitle: "Sat 21 Nov · 00:41 · Pull Lux", trailing: "£19.30", chevron: false)
+                RowCell(icon: "bicycle", iconColor: .black, title: "Camden Market", subtitle: "Sun 15 Nov · 12:20 · Pull Tandem", trailing: "£4.10", chevron: false)
+                RowCell(icon: "airplane", iconColor: .black, title: "Heathrow Terminal 5", subtitle: "Tue 10 Nov · 04:58 · Pull", trailing: "£46.75", chevron: false)
+                #else
                 RowCell(icon: "car.fill", iconColor: .black, title: "King's Cross St Pancras", subtitle: "Wed 25 Nov · 18:22 · RydeX", trailing: "£11.40", chevron: false)
                 RowCell(icon: "car.fill", iconColor: .black, title: "Shoreditch High Street", subtitle: "Sat 21 Nov · 23:58 · Ryde Comfort", trailing: "£17.85", chevron: false)
                 RowCell(icon: "hare.fill", iconColor: .black, title: "Camden Market", subtitle: "Sun 15 Nov · 11:04 · Ryde Donkey", trailing: "£3.50", chevron: false)
                 RowCell(icon: "airplane", iconColor: .black, title: "Heathrow Terminal 5", subtitle: "Mon 9 Nov · 05:31 · RydeX", trailing: "£48.20", chevron: false)
+                #endif
             }
         }
         .navigationTitle("Activity")
@@ -547,7 +650,7 @@ struct RydeAccount: View {
                 .padding(.vertical, 6)
             }
             Section {
-                RowCell(icon: "wallet.pass.fill", iconColor: .black, title: "Wallet", subtitle: "Visa •••• 4242 · Ryde Cash £0.00", chevron: false)
+                RowCell(icon: "wallet.pass.fill", iconColor: .black, title: "Wallet", subtitle: "Visa •••• 4242 · \(RydeCfg.cash)", chevron: false)
                 RowCell(icon: "shield.fill", iconColor: .black, title: "Safety", chevron: false)
                 RowCell(icon: "questionmark.circle.fill", iconColor: .black, title: "Help", chevron: false)
                 NavigationLink(value: RydeRoute.settings) { RowCell(icon: "gearshape.fill", iconColor: .black, title: "Settings", chevron: false) }
@@ -568,7 +671,7 @@ enum RydeLive {
 
     static func start(place: Place, option: RideOption, price: String) {
         LiveActivities.endAll(RydeActivityAttributes.self)
-        let attrs = RydeActivityAttributes(driverName: "Gary", car: "Toyota Prius-ish · Silver", plate: "LR19 RYD",
+        let attrs = RydeActivityAttributes(driverName: RydeCfg.driver, car: RydeCfg.car, plate: RydeCfg.plate,
                                            tier: option.name, destination: place.name, price: price)
         activity = LiveActivities.start(attrs, .init(status: "Finding your driver…", etaMinutes: 0,
                                                      arrival: Date().addingTimeInterval(60 * 4), progress: 0.05))
@@ -577,16 +680,16 @@ enum RydeLive {
     /// Driver matched: count down 3 minutes and creep the progress bar towards pickup.
     static func matched() {
         let arrival = Date().addingTimeInterval(180)
-        LiveActivities.update(activity, .init(status: "Gary is on the way", etaMinutes: 3, arrival: arrival, progress: 0.15))
+        LiveActivities.update(activity, .init(status: "\(RydeCfg.driver) is on the way", etaMinutes: 3, arrival: arrival, progress: 0.15))
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { t in
             let left = arrival.timeIntervalSinceNow
             if left <= 0 {
-                LiveActivities.update(activity, .init(status: "Gary has arrived", etaMinutes: 0, arrival: Date(), progress: 1))
+                LiveActivities.update(activity, .init(status: "\(RydeCfg.driver) has arrived", etaMinutes: 0, arrival: Date(), progress: 1))
                 t.invalidate(); return
             }
             let mins = Int(ceil(left / 60))
-            LiveActivities.update(activity, .init(status: mins <= 1 ? "Arriving now" : "Gary is on the way",
+            LiveActivities.update(activity, .init(status: mins <= 1 ? "Arriving now" : "\(RydeCfg.driver) is on the way",
                                                   etaMinutes: mins, arrival: arrival, progress: 0.15 + 0.85 * (1 - left / 180)))
         }
     }

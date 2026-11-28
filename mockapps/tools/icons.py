@@ -20,10 +20,11 @@ APPS = {
     "MunchBox": ("#111111", "#19C45A", "M", "box"),
     "Spoonin": ("#1B2A5C", "#FFFFFF", "W", "spoonpint"),
     "GreeneKink": ("#0F4D2E", "#D4AF37", "GK", "crown"),
+    "Pull":    ("#E5197F", "#FFFFFF", "pull", "wordmark"),
 }
 # Apps whose icon set is not "AppIcon" (e.g. MunchBox also compiles Grubroo's catalog, so its own set needs a
 # distinct name; the target sets ASSETCATALOG_COMPILER_APPICON_NAME to match).
-ICONSET = {"MunchBox": "MunchIcon"}
+ICONSET = {"MunchBox": "MunchIcon", "Pull": "PullIcon"}
 RAINBOW = ["#E53238", "#0064D2", "#F5AF02", "#86B817"]
 
 
@@ -108,6 +109,11 @@ def icon(name, bg, fg, glyph, shape) -> Image.Image:
             d.ellipse((x - 36, y - 36, x + 36, y + 36), fill=fg)
         d.rounded_rectangle((232, 540, 792, 600), 20, fill=fg)
         d.text((512, 760), glyph, font=font(230), fill=fg, anchor="mm")
+    elif shape == "wordmark":    # bold lowercase wordmark with a pickup-pin dot over a swoosh underline
+        f = fit(d, glyph, 360, 800)
+        d.text((512, 500), glyph, font=f, fill=fg, anchor="mm")
+        d.rounded_rectangle((212, 700, 812, 744), 22, fill=fg)
+        d.ellipse((772, 252, 852, 332), fill=fg)
     return im
 
 

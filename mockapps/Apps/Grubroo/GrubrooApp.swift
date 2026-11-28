@@ -221,6 +221,19 @@ struct GrubPhoto: View {
 
 enum AccountType: String, CaseIterable { case new = "New", loyal = "Loyal", lapsed = "Lapsed" }
 
+/// Per-launch "market conditions": fees and promos wobble every time the app is opened, like real
+/// dynamic pricing, so each comparison run is different. Fixed for the whole session (basket == checkout).
+enum Market {
+    private static var rng = SystemRandomNumberGenerator()
+    static let deliveryJitter: Double = [-0.50, -0.30, 0, 0, 0.20, 0.40, 0.80, 1.20].randomElement(using: &rng)!
+    static let serviceJitter: Double = [-0.03, -0.01, 0, 0.01, 0.02, 0.04].randomElement(using: &rng)!
+    #if MUNCHBOX
+    static let promoOff: Double = [0, 0.50, 1.00, 1.00, 1.50, 2.00].randomElement(using: &rng)!
+    #else
+    static let promoOff: Double = [0, 0, 0, 0.75, 1.00, 1.50].randomElement(using: &rng)!
+    #endif
+}
+
 struct Fees {
     var subtotal: Double
     var account: AccountType
@@ -228,21 +241,29 @@ struct Fees {
     #if MUNCHBOX
     // Munch Box: cheaper delivery (with a £1.00 promo off it) but a chunkier service fee.
     var deliveryBase: Double {
-        switch account { case .new: return 0.99; case .loyal: return 1.99; case .lapsed: return 1.49 }
+        let base: Double
+        switch account { case .new: base = 0.99; case .loyal: base = 1.99; case .lapsed: base = 1.49 }
+        return max(0.49, base + Market.deliveryJitter)
     }
-    var promo: Double { min(1.00, deliveryBase) }
+    var promo: Double { min(Market.promoOff, deliveryBase) }
     var serviceRate: Double {
-        switch account { case .new: return 0.10; case .loyal: return 0.15; case .lapsed: return 0.12 }
+        let r: Double
+        switch account { case .new: r = 0.10; case .loyal: r = 0.15; case .lapsed: r = 0.12 }
+        return max(0.03, r + Market.serviceJitter)
     }
     var service: Double { (subtotal * serviceRate * 100).rounded() / 100 + (account == .loyal ? 1.00 : 0.50) }
     #else
     // "Loyal" customers quietly pay a bit more; "Lapsed" get a win-back discount. The demo's whole point.
     var deliveryBase: Double {
-        switch account { case .new: return 0.99; case .loyal: return 2.79; case .lapsed: return 1.49 }
+        let base: Double
+        switch account { case .new: base = 0.99; case .loyal: base = 2.79; case .lapsed: base = 1.49 }
+        return max(0.49, base + Market.deliveryJitter)
     }
-    var promo: Double { 0 }
+    var promo: Double { min(Market.promoOff, deliveryBase) }
     var serviceRate: Double {
-        switch account { case .new: return 0.05; case .loyal: return 0.12; case .lapsed: return 0.08 }
+        let r: Double
+        switch account { case .new: r = 0.05; case .loyal: r = 0.12; case .lapsed: r = 0.08 }
+        return max(0.03, r + Market.serviceJitter)
     }
     var service: Double { (subtotal * serviceRate * 100).rounded() / 100 + (account == .loyal ? 0.50 : 0) }
     #endif

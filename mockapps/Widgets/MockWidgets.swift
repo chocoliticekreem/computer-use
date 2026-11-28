@@ -21,6 +21,11 @@ struct MockWidgets: WidgetBundle {
 // MARK: - Ryde Me
 
 struct RydeLiveActivity: Widget {
+    #if PULL
+    static let accent = Color(red: 0.90, green: 0.10, blue: 0.50)   // Pull pink
+    #else
+    static let accent = Color(red: 0.17, green: 0.83, blue: 0.48)   // Ryde green
+    #endif
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RydeActivityAttributes.self) { ctx in
             HStack(spacing: 14) {
@@ -31,7 +36,7 @@ struct RydeLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ctx.state.status).font(.headline).foregroundStyle(.white)
                     Text("\(ctx.attributes.driverName) · \(ctx.attributes.car)").font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                    ProgressView(value: ctx.state.progress).tint(Color(red: 0.17, green: 0.83, blue: 0.48))
+                    ProgressView(value: ctx.state.progress).tint(Self.accent)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
@@ -53,23 +58,23 @@ struct RydeLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(timerInterval: Date()...max(ctx.state.arrival, Date()), countsDown: true)
-                        .font(.title3.monospacedDigit().bold()).frame(width: 64).foregroundStyle(.green)
+                        .font(.title3.monospacedDigit().bold()).frame(width: 64).foregroundStyle(Self.accent)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(ctx.state.status) · \(ctx.attributes.driverName)").font(.subheadline.bold())
                         Text("\(ctx.attributes.car) · \(ctx.attributes.plate) · to \(ctx.attributes.destination)")
                             .font(.caption).foregroundStyle(.secondary)
-                        ProgressView(value: ctx.state.progress).tint(.green)
+                        ProgressView(value: ctx.state.progress).tint(Self.accent)
                     }
                 }
             } compactLeading: {
-                Image(systemName: "car.side.fill").foregroundStyle(.green)
+                Image(systemName: "car.side.fill").foregroundStyle(Self.accent)
             } compactTrailing: {
                 Text(timerInterval: Date()...max(ctx.state.arrival, Date()), countsDown: true)
-                    .monospacedDigit().frame(width: 44).foregroundStyle(.green)
+                    .monospacedDigit().frame(width: 44).foregroundStyle(Self.accent)
             } minimal: {
-                Image(systemName: "car.side.fill").foregroundStyle(.green)
+                Image(systemName: "car.side.fill").foregroundStyle(Self.accent)
             }
         }
     }

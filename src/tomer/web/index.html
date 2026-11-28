@@ -627,6 +627,8 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   const QUICK = [
     { title: "Pop Thighs: Munch Box vs Eat Me",
       task: "Compare the same Pop Thighs order on Munch Box and Eat Me. In each app: open it, search Pop Thighs, open the nearest Pop Thighs, add one chicken sandwich (the first one listed), open the basket and read the full total including every fee and any promo. Never check out or place the order. Then answer with both totals, the fees in each, and which app is cheaper by how much." },
+    { title: "Same ride: Ryde Me vs Pull",
+      task: "Compare the same ride on Uber and Lyft: in each app tap Where to?, choose King's Cross, and read the price of the standard ride option (and any surge or promo). Never request or confirm a ride. Then tell me both prices and which app is cheaper by how much." },
     { title: "Eat Me forgot my drink",
       task: "Open Eat Me, find my most recent order, go to Get help and report a missing item (the drink). Prepare everything, then use submit so I approve before anything is sent." },
     { title: "Best pub deal today: WetHerSpoons vs Greene Kink",
@@ -823,7 +825,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     return out;
   }
 
-  const APPS = ["Munch Box", "Eat Me", "Uber Eats", "Deliveroo", "Just Eat"];
+  const APPS = ["Munch Box", "Eat Me", "Ryde Me", "Pull", "WetHerSpoons", "Greene Kink", "Uber Eats", "Deliveroo", "Just Eat"];
   const MONEY = "£\\s?\\d[\\d,]*(?:\\.\\d{1,2})?";
   const money = (s) => parseFloat(String(s).replace(/[£,\s]/g, ""));
   const fmtGBP = (n) => "£" + n.toFixed(2);

@@ -18,6 +18,7 @@ MOCK_BUNDLES = {
     "fondlebay": "dev.tomer.mock.FleeBay", "strippd": "dev.tomer.mock.Vented", "bigpackage": "dev.tomer.mock.Nevri",
     "lingbuy": "dev.tomer.mock.Lingbuy", "bonk": "dev.tomer.mock.Bongo", "amazin": "dev.tomer.mock.Amazin",
     "teaseco": "dev.tomer.mock.Tesgo", "wetherspoons": "dev.tomer.mock.Spoonin", "greenekink": "dev.tomer.mock.GreeneKink",
+    "pull": "dev.tomer.mock.Pull",
 }
 
 
