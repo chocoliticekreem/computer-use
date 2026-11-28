@@ -111,3 +111,42 @@ Full list: `GET /agents`.
 ## Demos
 
 https://github.com/hcompai/agents-api-demos
+
+## Workstation (hackathon-only preview)
+
+Docs: https://hub.hcompany.ai/agents-api/workstation
+
+A cloud computer the agent can click on, run code on, and send files back from.
+
+**Machine**
+- Debian 13 with an XFCE desktop at 1920x1080. User `hai` has sudo. Working directory is `/workspace`. Up to 4 vCPU and 8 GB.
+- Apps: Chrome, LibreOffice, a terminal.
+- Python 3.11 with pandas, numpy, matplotlib, plotly, openpyxl, python-docx, python-pptx, pypdf, reportlab and Pillow.
+- Node 22.
+- Tools: git, uv, jq, rg, sqlite3, tmux, pandoc, tesseract, ffmpeg, ImageMagick.
+- Open internet. Install more with `sudo apt install`.
+
+**Setup**
+- No pre-built agent exists, so define your own:
+  ```python
+  client.run_session(
+      agent={"name": "x", "description": "...",
+             "environments": [{"id": "ws", "kind": "workstation", "storage": {"ephemeral": True}}]},
+      messages="...",
+  )
+  ```
+- Use `storage.ephemeral: True` for parallel or back-to-back runs. The default persistent disk allows one machine at a time; a second session gets `409`.
+
+**Agent actions**
+- Shell: `shell`, `poll_execution`, `read_file`, `write_file`, `search_replace`, `view_image`, `share_files`.
+- `web` drives Chrome over CDP.
+- `cua` clicks the screen.
+
+**Files**
+- **In:** attach `files[]` (base64) to `POST /sessions/{id}/messages`. Max 10 files and 7 MB total. They land in `/workspace/files`.
+- **Out:** `share_files` emits an `AttachmentEvent`; download it with `client.session_files.download_file(file_id)`. You can also call `POST /sessions/{id}/files/read_file` with `{path}` (8 MiB max).
+- `read_file` on `/workspace` is unconfirmed: another docs page says only `~/Downloads` is reachable. Test it early.
+
+**Limits**
+- The machine stops after 30 minutes idle and runs for at most 2 hours.
+- No vault, proxy or MCP. For logins, use the cloud browser or the user's own machine.
