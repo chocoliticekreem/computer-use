@@ -17,3 +17,4 @@ media/banner/node_modules/
 media/banner/out/
 !media/banner/tomer-banner.png
 !media/banner/public/*.png
+.DS_Store

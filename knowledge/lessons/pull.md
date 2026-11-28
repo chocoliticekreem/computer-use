@@ -22,3 +22,5 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - In Pull, the 'Choose a ride' screen shows multiple ride options with different prices and wait times; compare all options before selecting
 - The 'Ride' tab in Bonk is located at the top of the screen and must be tapped to access ride options
 - In Pull, the back button at the top left (x=105, y=92) is used to navigate back to the main screen for destination selection
+- The 'Where to?' search bar is the primary input field for entering destinations in the Pull app
+- The 'Now' button next to the search bar allows scheduling rides for immediate pickup
