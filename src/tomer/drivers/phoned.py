@@ -70,6 +70,9 @@ class PhonedDriver:
     def press_enter(self) -> None:
         self._call("/press_key", key="return")
 
+    def press_backspace(self) -> None:
+        self._call("/press_key", key="backspace")
+
     def home(self) -> None:
         self._call("/home")
 

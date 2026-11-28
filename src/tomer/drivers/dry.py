@@ -36,5 +36,8 @@ class DryDriver:
     def back(self):
         self.log.append(("back",))
 
+    def press_backspace(self):
+        self.log.append(("backspace",))
+
     def open_app(self, name):
         self.log.append(("open_app", name))

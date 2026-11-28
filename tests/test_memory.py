@@ -92,3 +92,23 @@ def test_comparison_cannot_answer_before_opening_every_app(driver, script):
     run = Run("Compare Spoons and Greene King deals", driver, lambda k, d: None, lambda s: False)
     assert run.run() == "both"
     assert any("NOT DONE" in str(m.get("content")) for m in client.requests[-1] if m["role"] == "tool")
+
+
+def test_typing_that_shows_nothing_refocuses_and_retypes(driver, script):
+    # dry screen never changes, so the first write "shows nothing": Tomer re-taps the last field and retypes
+    script([[("click", {"element": "Table number field", "x": 500, "y": 360, "irreversible": False})],
+            [("write", {"content": "12"})], [("answer", {"content": "ok"})]])
+    run = Run("t", driver, lambda k, d: None, lambda s: False)
+    assert run.run() == "ok"
+    assert [e for e in driver.log if e[0] in ("tap", "type")] == [
+        ("tap", 0.5, 0.36), ("type", "12"), ("tap", 0.5, 0.36), ("type", "12")]
+    assert "NOTHING appeared" in run.steps[1]["result"]
+
+
+def test_text_appeared_detects_small_changes():
+    from PIL import ImageDraw
+    a = Image.new("RGB", (591, 1280), "white")
+    b = a.copy()
+    from PIL import ImageFont
+    ImageDraw.Draw(b).text((40, 440), "12", fill="black", font=ImageFont.load_default(size=30))
+    assert memory.text_appeared(a, b) and not memory.text_appeared(a, a)

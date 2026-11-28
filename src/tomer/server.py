@@ -132,7 +132,7 @@ class TypeIn(BaseModel):
 
 
 class KeyIn(BaseModel):
-    key: Literal["enter"]
+    key: Literal["enter", "backspace"]
 
 
 class TaskIn(BaseModel):
@@ -264,7 +264,7 @@ def build_app(driver_spec: str) -> FastAPI:
 
     @app.post("/api/key")
     def key(body: KeyIn) -> dict:
-        return manual(raw.press_enter)
+        return manual(raw.press_backspace if body.key == "backspace" else raw.press_enter)
 
     @app.post("/api/home")
     def home() -> dict:

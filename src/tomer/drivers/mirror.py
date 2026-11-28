@@ -21,6 +21,7 @@ from tomer.drivers.base import Screen
 OWNER = "iPhone Mirroring"
 BUNDLE_ID = "com.apple.ScreenContinuity"
 KEY_RETURN = 36
+KEY_DELETE = 51
 KEY_SHIFT = 56
 KEY_1 = 18
 KEY_3 = 20
@@ -293,6 +294,10 @@ class MirrorDriver:
     def press_enter(self) -> None:
         self._focus()
         self._key(KEY_RETURN)
+
+    def press_backspace(self) -> None:
+        self._focus()
+        self._key(KEY_DELETE)
 
     def home(self) -> None:
         self._press_menu("Home Screen", KEY_1)

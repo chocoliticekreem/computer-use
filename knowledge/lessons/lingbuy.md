@@ -8,3 +8,4 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The Account tab is at the bottom right of the screen; tap it to access order history
 - The 'My orders' row is the first option in the Account section; tap it to view all orders
 - The most recent order appears at the top of the My orders list; tap the order card to see details
+- The 'Account' tab is at the bottom right of the Lingbuy app; tap it to access account options

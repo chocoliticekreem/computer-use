@@ -130,6 +130,16 @@ def changed(a: Image.Image | None, b: Image.Image | None, threshold: float = 2.0
     return ImageStat.Stat(ImageChops.difference(a, b)).mean[0] > threshold
 
 
+def text_appeared(before: Image.Image | None, after: Image.Image | None, min_pixels: int = 6) -> bool:
+    """Finer than changed(): did *anything* small (a couple of typed characters) change on screen?
+    Compares 180x390 grayscale thumbnails and counts clearly different pixels."""
+    if before is None or after is None:
+        return True
+    a, b = before.convert("L").resize((180, 390)), after.convert("L").resize((180, 390))
+    diff = ImageChops.difference(a, b).point(lambda v: 255 if v > 40 else 0)
+    return (diff.histogram()[255]) >= min_pixels
+
+
 # ---------- helper agent and reflection ----------
 
 HELPER_PROMPT = """You are a senior iPhone UI expert helping another agent that is stuck.

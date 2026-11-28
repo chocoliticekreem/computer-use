@@ -4,6 +4,6 @@ Task: Open Lingbuy, go to my orders, open the most recent order and report its s
 Last worked: 2026-11-28
 
 1. Open Lingbuy app
-2. Tap the Account tab at the bottom right
-3. Tap the 'My orders' row
-4. Tap the most recent order card at the top of the list
+2. Tap the 'Account' tab at the bottom right
+3. Tap the 'My orders' row in the account menu
+4. Tap the most recent order card at the top of the orders list

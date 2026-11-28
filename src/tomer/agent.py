@@ -271,6 +271,8 @@ class Run:
     _helper_calls: int = 0
     _no_change: int = 0
     _visited: set = field(default_factory=set)
+    _img: object = None
+    _last_tap: tuple | None = None
     _early_answers: int = 0
 
     def _required_apps(self) -> set[str]:
@@ -290,6 +292,7 @@ class Run:
         screen = self.driver.screenshot()
         b64 = screen.jpeg_b64()
         self._sig, self._b64 = memory.signature(screen.image), b64
+        self._img = screen.image
         self.emit("screen", {"jpeg_b64": b64, "w": screen.width, "h": screen.height})
         return {
             "role": "user",
@@ -308,7 +311,40 @@ class Run:
 
     def _tap(self, point: tuple[float, float]) -> None:
         self.driver.tap(*point)
+        self._last_tap = point
         time.sleep(1.2)
+
+    def _type_verified(self, text: str) -> str:
+        """Type, then check the text actually appeared. If nothing changed, the field wasn't focused:
+        tap the field we last tapped (or the model's guess) again and retype once."""
+        d = self.driver
+        before = self._img
+        d.type_text(text)
+        time.sleep(0.8)
+        if before is None or os.environ.get("TOMER_VERIFY_TYPING", "1") == "0":
+            return "typed"
+        try:
+            after = d.screenshot().image
+        except Exception:
+            return "typed"
+        if memory.text_appeared(before, after):
+            return "typed"
+        if self._last_tap is None:
+            return ("typed, but NOTHING appeared on screen: the text box was not focused. Tap the text box itself "
+                    "(the input field, not its label), then write again.")
+        self.emit("error", {"error": "typing didn't appear: re-focusing the text box and retyping"})
+        d.tap(*self._last_tap)
+        time.sleep(0.8)
+        d.type_text(text)
+        time.sleep(0.8)
+        try:
+            again = d.screenshot().image
+        except Exception:
+            return "typed (re-focused the field and retyped)"
+        if memory.text_appeared(before, again):
+            return "typed (the field wasn't focused at first: re-tapped it and retyped)"
+        return ("typed twice but NOTHING appeared: the field is not focused or not a text box. Tap the input "
+                "field itself (look for the placeholder text inside the box), then write again.")
 
     def _execute(self, name: str, args: dict) -> str:
         d = self.driver
@@ -345,11 +381,10 @@ class Run:
             # A newline is a Return key press on the phone, which would send or submit ungated.
             if any(c in args["content"] for c in "\r\n"):
                 return "ERROR: no newlines in write; type one line, then use submit with key='return' to send"
-            d.type_text(args["content"])
-            time.sleep(0.8)
+            result = self._type_verified(args["content"])
             if args.get("press_enter"):
-                return "typed; Return was NOT pressed: tap the on-screen key, or use submit with key='return'"
-            return "typed"
+                return result + "; Return was NOT pressed: tap the on-screen key, or use submit with key='return'"
+            return result
         if name == "scroll":
             if args.get("direction") not in SCROLLS:
                 return f"ERROR: direction must be one of {sorted(SCROLLS)}"

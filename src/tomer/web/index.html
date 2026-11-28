@@ -540,6 +540,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
           <input id="typeInput" placeholder="Type into the phone…" aria-label="Type into the focused field on the phone" maxlength="2000">
           <button type="submit" id="typeBtn" title="Type it (Enter also presses Return on the phone when the box is empty)"></button>
         </form>
+        <button type="button" class="pbtn" id="bkspBtn" title="Backspace on the phone (also: Backspace in the empty type box)">⌫</button>
         <button type="button" class="pbtn take" id="takeBtn" title="Stop Tomer and control the phone yourself"></button>
       </div>
       <div class="caption idle" id="caption"><span class="c-text">Tomer drives your real phone, one tap at a time.</span></div>
@@ -1480,6 +1481,10 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   $("takeBtn").innerHTML = icon("tap") + "<span>Take over</span>";
   $("backBtn").addEventListener("click", () => { phoneEffect({ tool: "back", args: {} }); act("/api/back"); });
   $("homeBtn").addEventListener("click", () => { phoneEffect({ tool: "home", args: {} }); act("/api/home"); });
+  $("bkspBtn").addEventListener("click", () => act("/api/key", { key: "backspace" }));
+  $("typeInput").addEventListener("keydown", (ev) => {
+    if (ev.key === "Backspace" && !ev.target.value) { ev.preventDefault(); act("/api/key", { key: "backspace" }); }
+  });
   $("typeForm").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const box = $("typeInput"), text = box.value;
@@ -1598,7 +1603,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     $("pillText").textContent = waiting ? "Waiting for your OK" : S.busy ? "Working" : "Idle";
     paintLive();
     screenEl.classList.toggle("locked", S.busy);
-    for (const id of ["backBtn", "homeBtn", "typeInput", "typeBtn"]) $(id).disabled = S.busy;
+    for (const id of ["backBtn", "homeBtn", "typeInput", "typeBtn", "bkspBtn"]) $(id).disabled = S.busy;
     $("typeForm").classList.toggle("off", S.busy);
     if (thinkingRow) thinkingRow.classList.toggle("on", S.busy && !waiting);
     $("sendBtn").disabled = S.busy || !$("input").value.trim();
