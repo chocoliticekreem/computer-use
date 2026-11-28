@@ -43,7 +43,7 @@ uv run tomer run "Open Deliveroo and show my last order" --driver mirror
 Parody iPhone apps (food delivery, rides, marketplace, courier, shopping...) for demoing Tomer without risking real accounts. Everything is fake and local. Install them all on a paired iPhone with:
 
 ```bash
-mockapps/install.sh            # or: mockapps/install.sh <UDID> Grubroo Ryde
+mockapps/install.sh            # or: --all (every phone), <UDID>..., or app names like Grubroo Ryde
 ```
 
 See [`mockapps/README.md`](mockapps/README.md) for each app's demo flow.

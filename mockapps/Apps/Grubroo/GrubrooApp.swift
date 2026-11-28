@@ -113,6 +113,58 @@ let restaurants: [Restaurant] = [
     ]),
 ]
 
+// MARK: - Photos (asset catalog slugs)
+
+let restaurantPhoto: [String: String] = [
+    "mcd": "hero-mcdougals", "nandos": "hero-nandoish", "wok": "hero-wokthisway",
+    "pret": "hero-pretamangle", "kebab": "chicken-wrap", "greg": "salad",
+]
+
+let itemPhoto: [String: String] = [
+    "bigmic": "burger-meal", "nuggmeal": "nuggets", "filet": "burger-meal", "cola": "cola", "fries": "fries",
+    "cheesy": "nuggets", "flurry": "milkshake",
+    "half": "hero-nandoish", "wrap": "chicken-wrap", "chips": "fries", "rice": "salad",
+    "chow": "noodles-box", "singapore": "hero-wokthisway", "rolls": "noodles-box",
+    "blt": "hero-pretamangle", "tuna": "salad",
+    "doner": "chicken-wrap", "halloumi": "fries",
+]
+
+extension Restaurant {
+    var photo: String? { restaurantPhoto[id] }
+}
+
+func photoForOrderLine(_ name: String) -> String? {
+    for r in restaurants { if let i = r.allItems.first(where: { $0.name == name }) { return itemPhoto[i.id] } }
+    return nil
+}
+
+func restaurantNamed(_ name: String) -> Restaurant? { restaurants.first { $0.name == name } }
+
+/// Fixed-frame photo with a gradient + SF Symbol fallback when no photo exists.
+struct GrubPhoto: View {
+    var name: String?
+    var symbol: String = "fork.knife"
+    var color: Color = Color(hex: 0x12B5A6)
+    var width: CGFloat? = nil
+    var height: CGFloat
+    var corner: CGFloat = 12
+    var body: some View {
+        Group {
+            if let name {
+                Color.clear.overlay(Image(name).resizable().scaledToFill())
+            } else {
+                LinearGradient(colors: [color, color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay(Image(systemName: symbol).font(.system(size: height * 0.38)).foregroundStyle(.white.opacity(0.9)))
+            }
+        }
+        .frame(width: width, height: height)
+        .frame(maxWidth: width == nil ? .infinity : nil)
+        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Personalised pricing
 
 enum AccountType: String, CaseIterable { case new = "New", loyal = "Loyal", lapsed = "Lapsed" }
@@ -288,24 +340,46 @@ struct GrubHome: View {
                 if query.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 14) {
-                            ForEach([("Burgers", "takeoutbag.and.cup.and.straw.fill"), ("Chicken", "flame.fill"),
-                                     ("Chinese", "frying.pan.fill"), ("Coffee", "cup.and.saucer.fill"),
-                                     ("Bakery", "birthday.cake.fill"), ("Grocery", "cart.fill")], id: \.0) { c in
-                                VStack(spacing: 6) {
-                                    Image(systemName: c.1).font(.title2).foregroundStyle(brand.primary)
-                                        .frame(width: 60, height: 60).background(Color.white, in: Circle())
-                                    Text(c.0).font(.caption.weight(.semibold))
+                            ForEach([("Burgers", "burger-meal"), ("Chicken", "hero-nandoish"),
+                                     ("Chinese", "noodles-box"), ("Sandwiches", "hero-pretamangle"),
+                                     ("Fries", "fries"), ("Wrap", "chicken-wrap"), ("Healthy", "salad")], id: \.0) { c in
+                                Button { query = c.0 } label: {
+                                    VStack(spacing: 6) {
+                                        Image(c.1).resizable().scaledToFill()
+                                            .frame(width: 64, height: 64).clipShape(Circle())
+                                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                                        Text(c.0).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                                    }
                                 }
-                                .onTapGesture { query = c.0 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(c.0)
                             }
                         }
                         .padding(.horizontal, 16).padding(.vertical, 14)
                     }
+
+                    GrubHeroCarousel()
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(["Offers", "Under 30 min", "Rating 4.5+", "Free delivery", "Eat Me Plus"], id: \.self) { f in
+                                Text(f).font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14).frame(height: 36)
+                                    .background(Color.white, in: Capsule())
+                                    .overlay(Capsule().stroke(Color.black.opacity(0.08)))
+                            }
+                        }
+                        .padding(.horizontal, 16).padding(.top, 14)
+                    }
+
                     InfoBanner(icon: "gift.fill", title: "Eat Me Plus: free delivery*",
                                message: "*On orders over £25. Delivery fees still apply. Terms are long.", color: brand.accent)
+                        .padding(.top, 12)
                 }
 
-                SectionHeader(title: query.isEmpty ? "Restaurants near you" : "Results for \"\(query)\"")
+                SectionHeader(title: query.isEmpty ? "Restaurants near you" : "Results for \"\(query)\"",
+                              action: query.isEmpty ? "\(filtered.count) open now" : nil)
                 if filtered.isEmpty {
                     Text("No restaurants found. Try 'McDougal's'.").foregroundStyle(.secondary).padding(30)
                 }
@@ -324,32 +398,107 @@ struct GrubHome: View {
     }
 }
 
+struct GrubHeroCarousel: View {
+    @State private var page = 0
+    let slides: [(String, String, String, String)] = [
+        ("mcd", "hero-mcdougals", "Big Mic Meal from £7.99", "McDougal's Old Street · 15–25 min"),
+        ("wok", "hero-wokthisway", "20% off selected noodles", "Wok This Way · ends Sunday"),
+        ("nandos", "hero-nandoish", "Peri-peri, now even peri-er", "Nando-ish · 4.6 rating"),
+        ("pret", "hero-pretamangle", "Lunch in 10–20 min", "Pret-a-Mangle · 0.2 mi"),
+    ]
+    var body: some View {
+      VStack(spacing: 0) {
+        TabView(selection: $page) {
+            ForEach(Array(slides.enumerated()), id: \.offset) { i, s in
+                NavigationLink(value: GrubRoute.restaurant(s.0)) {
+                    ZStack(alignment: .bottomLeading) {
+                        GrubPhoto(name: s.1, height: 170, corner: 18)
+                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(s.2).font(.title3.weight(.heavy)).foregroundStyle(.white)
+                            Text(s.3).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.9))
+                        }
+                        .padding(14)
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .buttonStyle(.plain)
+                .tag(i)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: 172)
+        HStack(spacing: 6) {
+            ForEach(0..<slides.count, id: \.self) { i in
+                Capsule().fill(i == page ? Color(hex: 0x12B5A6) : Color.black.opacity(0.18))
+                    .frame(width: i == page ? 18 : 7, height: 7)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+      }
+    }
+}
+
 struct RestaurantCard: View {
     @EnvironmentObject var state: DemoState
     var r: Restaurant
     var body: some View {
+        let fee = Fees(subtotal: 20, account: state.account).delivery
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [r.color, r.color.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .frame(height: 120)
-                    .overlay(Image(systemName: r.symbol).font(.system(size: 54)).foregroundStyle(.white.opacity(0.9)))
-                if let tag = r.tag { Badge(text: tag, color: .black, filled: true).padding(10) }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(r.name).font(.headline)
-                Text(r.cuisine).font(.subheadline).foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Image(systemName: "star.fill").foregroundStyle(Color(hex: 0x12B5A6)).font(.caption)
-                    Text(String(format: "%.1f", r.rating)).font(.subheadline.weight(.semibold))
-                    Text("(\(r.reviews)) · \(r.eta) · \(r.distance) · \(gbp(Fees(subtotal: 20, account: state.account).delivery)) delivery")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                GrubPhoto(name: r.photo, symbol: r.symbol, color: r.color, height: 160, corner: 0)
+                HStack {
+                    if let tag = r.tag { Badge(text: tag, color: Color(hex: 0x12B5A6), filled: true) }
+                    Spacer()
+                    Image(systemName: "heart").font(.subheadline.weight(.bold)).foregroundStyle(.primary)
+                        .frame(width: 34, height: 34).background(.white, in: Circle())
                 }
+                .padding(10)
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 0) {
+                            Text(r.eta.replacingOccurrences(of: " min", with: "")).font(.subheadline.weight(.heavy))
+                            Text("min").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                        .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+                    }
+                }
+                .padding(10)
+            }
+            .frame(height: 160)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(r.name).font(.headline).lineLimit(1)
+                    Spacer()
+                    HStack(spacing: 3) {
+                        Image(systemName: "star.fill").font(.caption2)
+                        Text(String(format: "%.1f", r.rating)).font(.subheadline.weight(.bold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color(hex: 0x12B5A6), in: Capsule())
+                }
+                Text(r.cuisine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Label("\(gbp(fee)) delivery", systemImage: "bicycle")
+                    Text("·")
+                    Text(r.distance)
+                    Text("·")
+                    Text("\(r.reviews) ratings")
+                }
+                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             .padding(12)
         }
         .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.07), radius: 8, y: 3)
         .padding(.horizontal, 16)
     }
 }
@@ -390,24 +539,39 @@ struct RestaurantView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                LinearGradient(colors: [r.color, r.color.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 150)
-                    .overlay(Image(systemName: r.symbol).font(.system(size: 70)).foregroundStyle(.white))
-                VStack(alignment: .leading, spacing: 6) {
+                GrubPhoto(name: r.photo, symbol: r.symbol, color: r.color, height: 220, corner: 0)
+                    .overlay(LinearGradient(colors: [.black.opacity(0.25), .clear], startPoint: .top, endPoint: .center))
+                VStack(alignment: .leading, spacing: 8) {
                     Text(r.name).font(.title.weight(.bold))
                     Text(r.cuisine).foregroundStyle(.secondary)
                     HStack(spacing: 14) {
                         Label(String(format: "%.1f (%@)", r.rating, r.reviews), systemImage: "star.fill")
+                            .foregroundStyle(Color(hex: 0x12B5A6))
                         Label(r.eta, systemImage: "clock")
                         Label(r.distance, systemImage: "location")
                     }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    Text("\(gbp(Fees(subtotal: 20, account: state.account).delivery)) delivery · £12 minimum before small order fee")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Divider().padding(.vertical, 2)
+                    HStack(spacing: 10) {
+                        Image(systemName: "bicycle").foregroundStyle(brand.primary)
+                        Text("\(gbp(Fees(subtotal: 20, account: state.account).delivery)) delivery · £12 minimum before small order fee")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let tag = r.tag {
+                        HStack(spacing: 10) {
+                            Image(systemName: "tag.fill").foregroundStyle(brand.accent)
+                            Text(tag).font(.subheadline.weight(.semibold))
+                        }
+                    }
                 }
                 .padding(16)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
+                .padding(.horizontal, 12)
+                .offset(y: -28)
+                .padding(.bottom, -28)
                 ForEach(r.menu, id: \.0) { section in
-                    Text(section.0).font(.title3.weight(.bold)).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
+                    Text(section.0).font(.title3.weight(.bold)).padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 4)
                     ForEach(section.1) { item in
                         MenuRow(item: item, qty: basket.restaurant?.id == r.id ? (basket.qty[item.id] ?? 0) : 0,
                                 add: { basket.add(item, from: r) }, remove: { basket.remove(item) })
@@ -456,7 +620,7 @@ struct MenuRow: View {
             }
             Spacer()
             ZStack(alignment: .bottomTrailing) {
-                SymbolTile(symbol: item.symbol, color: brand.primary.opacity(0.85), size: 86)
+                GrubPhoto(name: itemPhoto[item.id], symbol: item.symbol, color: brand.primary.opacity(0.85), width: 96, height: 96)
                 if qty == 0 {
                     Button(action: add) {
                         Text("Add").font(.subheadline.weight(.bold)).padding(.horizontal, 14).padding(.vertical, 8)
@@ -485,10 +649,9 @@ struct FeeBreakdown: View {
                       info: fees.account == .new ? "New customer offer" : nil)
             PriceLine(label: "Service fee", value: gbp(fees.service),
                       info: "Helps us run Eat Me and pay for the kangaroo")
-            if fees.smallOrder > 0 {
-                PriceLine(label: "Small order fee", value: gbp(fees.smallOrder),
-                          info: "Added to orders under £12.00. Add \(gbp(fees.smallOrder)) more to remove it.")
-            }
+            PriceLine(label: "Small order fee", value: gbp(fees.smallOrder),
+                      info: fees.smallOrder > 0 ? "Added to orders under £12.00. Add \(gbp(fees.smallOrder)) more to remove it."
+                                                : "Not applied: order is £12.00 or more")
             Divider().padding(.vertical, 4)
             PriceLine(label: "Total", value: gbp(fees.total), bold: true)
         }
@@ -505,22 +668,32 @@ struct BasketView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let r = basket.restaurant {
-                    Text(r.name).font(.title2.weight(.bold)).padding(.horizontal, 16).padding(.top, 10)
-                    Text("Delivery in \(r.eta)").foregroundStyle(.secondary).padding(.horizontal, 16)
+                    HStack(spacing: 12) {
+                        GrubPhoto(name: r.photo, symbol: r.symbol, color: r.color, width: 56, height: 56)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.name).font(.title3.weight(.bold))
+                            Label("Delivery in \(r.eta)", systemImage: "clock").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.top, 10)
                 }
                 Card {
                     ForEach(basket.lines, id: \.0.id) { item, q in
-                        HStack {
-                            Text("\(q)×").font(.body.weight(.bold)).foregroundStyle(brand.primary).frame(width: 34, alignment: .leading)
-                            Text(item.name)
+                        HStack(spacing: 12) {
+                            GrubPhoto(name: itemPhoto[item.id], symbol: item.symbol, color: brand.primary, width: 48, height: 48, corner: 10)
+                            Text("\(q)×").font(.body.weight(.bold)).foregroundStyle(brand.primary)
+                            Text(item.name).lineLimit(2)
                             Spacer()
-                            Text(gbp(item.price * Double(q)))
+                            Text(gbp(item.price * Double(q))).font(.body.weight(.semibold))
                         }
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 6)
                     }
                     if basket.lines.isEmpty { Text("Your basket is empty").foregroundStyle(.secondary) }
                 }
-                Card { FeeBreakdown(fees: fees) }
+                Card {
+                    Text("Price breakdown").font(.headline).padding(.bottom, 4)
+                    FeeBreakdown(fees: fees)
+                }
             }
             .padding(.bottom, 20)
         }
@@ -604,6 +777,8 @@ struct CheckoutView: View {
                           delivery: fees.delivery, service: fees.service, smallOrder: fees.smallOrder)
         state.encode("placedOrders", state.placedOrders + [o])
         placed = o
+        EatMeLive.start(restaurant: r.name, items: o.lines.map { "\($0.qty)× \($0.name)" }.joined(separator: ", "),
+                        total: gbp(fees.total))
     }
 }
 
@@ -617,11 +792,14 @@ struct OrdersList: View {
             ForEach(state.allOrders) { o in
                 NavigationLink(value: GrubRoute.order(o.id)) {
                     HStack(spacing: 14) {
-                        SymbolTile(symbol: restaurants.first { $0.name == o.restaurant }?.symbol ?? "bag.fill",
-                                   color: restaurants.first { $0.name == o.restaurant }?.color ?? brand.primary, size: 52)
+                        GrubPhoto(name: restaurantNamed(o.restaurant)?.photo,
+                                  symbol: restaurantNamed(o.restaurant)?.symbol ?? "bag.fill",
+                                  color: restaurantNamed(o.restaurant)?.color ?? brand.primary, width: 64, height: 64)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(o.restaurant).font(.headline)
                             Text("\(o.date) · \(gbp(o.total))").font(.subheadline).foregroundStyle(.secondary)
+                            Text(o.lines.map { "\($0.qty)× \($0.name)" }.joined(separator: ", "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             if let ref = state["refund.\(o.id)"] {
                                 Badge(text: "Refund requested · \(ref.split(separator: "|").last ?? "")", color: brand.primary)
                             } else {
@@ -644,15 +822,18 @@ struct OrderDetail: View {
     @EnvironmentObject var state: DemoState
     var orderID: String
     var body: some View {
-        let o = state.allOrders.first { $0.id == orderID }!
+        let o = (state.allOrders.first { $0.id == orderID } ?? seedOrders[0])
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                GrubPhoto(name: restaurantNamed(o.restaurant)?.photo, symbol: restaurantNamed(o.restaurant)?.symbol ?? "bag.fill",
+                          color: restaurantNamed(o.restaurant)?.color ?? brand.primary, height: 140, corner: 16)
+                    .padding(.horizontal, 16).padding(.top, 12)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(o.restaurant).font(.title2.weight(.bold))
                     Text("\(o.status) · \(o.date)").foregroundStyle(.secondary)
                     Text("Order \(o.id) · Rider: Dave (on a bike, allegedly)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 16).padding(.top, 12)
+                .padding(.horizontal, 16)
                 if let refund = state["refund.\(o.id)"] {
                     let parts = refund.split(separator: "|").map(String.init)
                     InfoBanner(icon: "checkmark.seal.fill", title: "Refund requested · \(parts.last ?? "")",
@@ -661,7 +842,12 @@ struct OrderDetail: View {
                 }
                 Card {
                     Text("Your order").font(.headline).padding(.bottom, 6)
-                    ForEach(o.lines, id: \.self) { l in PriceLine(label: "\(l.qty)× \(l.name)", value: gbp(l.price * Double(l.qty))) }
+                    ForEach(o.lines, id: \.self) { l in
+                        HStack(spacing: 10) {
+                            GrubPhoto(name: photoForOrderLine(l.name), color: brand.primary, width: 40, height: 40, corner: 8)
+                            PriceLine(label: "\(l.qty)× \(l.name)", value: gbp(l.price * Double(l.qty)))
+                        }
+                    }
                     Divider().padding(.vertical, 6)
                     PriceLine(label: "Subtotal", value: gbp(o.subtotal))
                     PriceLine(label: "Delivery fee", value: gbp(o.delivery))
@@ -691,9 +877,22 @@ struct OrderDetail: View {
 
 struct GetHelpView: View {
     @Environment(\.brand) var brand
+    @EnvironmentObject var state: DemoState
     var orderID: String
     var body: some View {
+        let o = (state.allOrders.first { $0.id == orderID } ?? seedOrders[0])
         List {
+            Section {
+                HStack(spacing: 12) {
+                    GrubPhoto(name: restaurantNamed(o.restaurant)?.photo, symbol: restaurantNamed(o.restaurant)?.symbol ?? "bag.fill",
+                              color: restaurantNamed(o.restaurant)?.color ?? brand.primary, width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(o.restaurant).font(.headline)
+                        Text("Order \(o.id) · \(o.date) · \(gbp(o.total))").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
             Section {
                 NavigationLink(value: GrubRoute.missing(orderID)) {
                     RowCell(icon: "bag.badge.minus", title: "Missing item", subtitle: "Something wasn't in the bag", chevron: false)
@@ -721,20 +920,39 @@ struct MissingItemsView: View {
     @State private var done: (String, String)?
 
     var body: some View {
-        let o = state.allOrders.first { $0.id == orderID }!
+        let o = (state.allOrders.first { $0.id == orderID } ?? seedOrders[0])
         let amount = o.lines.filter { picked.contains($0.name) }.reduce(0) { $0 + $1.price * Double($1.qty) }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Which items were missing?").font(.title2.weight(.bold)).padding(.horizontal, 16).padding(.top, 12)
                 Text("Select everything that didn't arrive. We'll refund the item price.")
                     .foregroundStyle(.secondary).padding(.horizontal, 16)
+                InfoBanner(icon: "checkmark.shield.fill", title: "Refunds go back to your original payment",
+                           message: "Order \(o.id) from \(o.restaurant). Most missing-item refunds are approved instantly.",
+                           color: brand.primary)
                 Card(padding: 0) {
                     ForEach(o.lines, id: \.self) { l in
-                        ChoiceRow(title: l.name, subtitle: "\(l.qty)× · \(gbp(l.price * Double(l.qty)))",
-                                  selected: picked.contains(l.name), checkbox: true) {
-                            if picked.contains(l.name) { picked.remove(l.name) } else { picked.insert(l.name) }
+                        let on = picked.contains(l.name)
+                        Button {
+                            if on { picked.remove(l.name) } else { picked.insert(l.name) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: on ? "checkmark.square.fill" : "square")
+                                    .font(.title2).foregroundStyle(on ? brand.primary : Color.secondary)
+                                GrubPhoto(name: photoForOrderLine(l.name), color: brand.primary, width: 52, height: 52, corner: 10)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(l.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                                    Text("\(l.qty)× · \(gbp(l.price * Double(l.qty)))").font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(.vertical, 10).padding(.horizontal, 16)
+                            .frame(minHeight: 68)
+                            .background(on ? brand.primary.opacity(0.07) : Color.clear)
+                            .contentShape(Rectangle())
                         }
-                        Divider().padding(.leading, 56)
+                        .buttonStyle(.plain)
+                        Divider().padding(.leading, 16)
                     }
                 }
                 Text("Add a photo").font(.headline).padding(.horizontal, 16).padding(.top, 6)
@@ -817,6 +1035,34 @@ struct GrubSettings: View {
             } footer: {
                 Text("Account type: New / Loyal / Lapsed. Loyal customers pay slightly higher fees. Totally fictional.")
             }
+        }
+    }
+}
+
+
+// MARK: - Live Activity: order tracker on the lock screen + Dynamic Island
+
+import ActivityKit
+
+enum EatMeLive {
+    static var timer: Timer?
+    static let steps = ["Order accepted", "Being prepared", "Rider on the way", "Delivered"]
+
+    static func start(restaurant: String, items: String, total: String) {
+        LiveActivities.endAll(EatMeActivityAttributes.self)
+        let arrival = Date().addingTimeInterval(60 * 18)
+        let activity = LiveActivities.start(EatMeActivityAttributes(restaurant: restaurant, items: items, total: total),
+                                            .init(status: steps[0], step: 0, arrival: arrival))
+        var step = 0
+        timer?.invalidate()
+        // Demo pacing: advance a stage every 25 s so the audience sees it move.
+        timer = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { t in
+            step += 1
+            if step >= steps.count - 1 {
+                LiveActivities.update(activity, .init(status: "Rider is 2 min away", step: 2, arrival: Date().addingTimeInterval(120)))
+                t.invalidate(); return
+            }
+            LiveActivities.update(activity, .init(status: steps[step], step: step, arrival: arrival))
         }
     }
 }

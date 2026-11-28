@@ -1,0 +1,449 @@
+{
+  "EatMe": [
+    {
+      "slug": "hero-mcdougals",
+      "file": "EatMe/hero-mcdougals.jpg",
+      "description": "Burger and fries on a plate (McDougal's Old Street hero)",
+      "width": 800,
+      "height": 546
+    },
+    {
+      "slug": "hero-nandoish",
+      "file": "EatMe/hero-nandoish.jpg",
+      "description": "Rotisserie/grilled chicken skewers (Nando-ish hero)",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "hero-wokthisway",
+      "file": "EatMe/hero-wokthisway.jpg",
+      "description": "Prawn noodles close-up (Wok This Way hero)",
+      "width": 800,
+      "height": 536
+    },
+    {
+      "slug": "hero-pretamangle",
+      "file": "EatMe/hero-pretamangle.jpg",
+      "description": "Toasted sandwich with salad (Pret-a-Mangle hero)",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "burger-meal",
+      "file": "EatMe/burger-meal.jpg",
+      "description": "Burger on a plate in a restaurant",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "fries",
+      "file": "EatMe/fries.jpg",
+      "description": "Basket of fries with ketchup",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "cola",
+      "file": "EatMe/cola.jpg",
+      "description": "Dark cola-style drink in a glass with ice (unbranded)",
+      "width": 640,
+      "height": 800
+    },
+    {
+      "slug": "chicken-wrap",
+      "file": "EatMe/chicken-wrap.jpg",
+      "description": "Two wraps on a plate",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "slug": "noodles-box",
+      "file": "EatMe/noodles-box.jpg",
+      "description": "Bowls of noodles with minced meat",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "slug": "salad",
+      "file": "EatMe/salad.jpg",
+      "description": "Mixed salad bowl",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "milkshake",
+      "file": "EatMe/milkshake.jpg",
+      "description": "Strawberry milkshake with strawberries",
+      "width": 534,
+      "height": 800
+    },
+    {
+      "slug": "nuggets",
+      "file": "EatMe/nuggets.jpg",
+      "description": "Tray of fried chicken nuggets/bites",
+      "width": 800,
+      "height": 534
+    }
+  ],
+  "RydeMe": [
+    {
+      "slug": "map-night-city",
+      "file": "RydeMe/map-night-city.jpg",
+      "description": "Aerial city grid at night, street lights (map background)",
+      "width": 800,
+      "height": 531
+    },
+    {
+      "slug": "car-compact",
+      "file": "RydeMe/car-compact.jpg",
+      "description": "Small silver hatchback on a forest road",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "car-sedan",
+      "file": "RydeMe/car-sedan.jpg",
+      "description": "Silver saloon/sedan car",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "car-minivan",
+      "file": "RydeMe/car-minivan.jpg",
+      "description": "Van driving on a dusty road at sunset (XL tier)",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "car-executive",
+      "file": "RydeMe/car-executive.jpg",
+      "description": "Black executive saloon in dark woods",
+      "width": 800,
+      "height": 535
+    },
+    {
+      "slug": "car-electric",
+      "file": "RydeMe/car-electric.jpg",
+      "description": "White electric car plugged in at a charging station",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "donkey",
+      "file": "RydeMe/donkey.jpg",
+      "description": "Donkey face close-up (Ryde Donkey tier)",
+      "width": 800,
+      "height": 533
+    }
+  ],
+  "FondleBay": [
+    {
+      "slug": "black-smartphone",
+      "file": "FondleBay/black-smartphone.jpg",
+      "description": "Black smartphone lying on a wooden table",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "headphones",
+      "file": "FondleBay/headphones.jpg",
+      "description": "Retro on-ear headphones on white",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "trainers",
+      "file": "FondleBay/trainers.jpg",
+      "description": "Single white trainer on white background",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "vintage-camera",
+      "file": "FondleBay/vintage-camera.jpg",
+      "description": "Vintage rangefinder camera on wood",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "watch",
+      "file": "FondleBay/watch.jpg",
+      "description": "Minimal wristwatch on a wrist",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "desk-lamp",
+      "file": "FondleBay/desk-lamp.jpg",
+      "description": "Desk lamp on a stack of books",
+      "width": 534,
+      "height": 800
+    },
+    {
+      "slug": "guitar",
+      "file": "FondleBay/guitar.jpg",
+      "description": "Acoustic guitar leaning on a wall outdoors",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "slug": "bicycle",
+      "file": "FondleBay/bicycle.jpg",
+      "description": "Road bicycle against a brick wall",
+      "width": 800,
+      "height": 533
+    }
+  ],
+  "Strippd": [
+    {
+      "slug": "workwear-jacket",
+      "file": "Strippd/workwear-jacket.jpg",
+      "description": "Brown/tan jacket sleeve with wristwatch",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "denim-jeans",
+      "file": "Strippd/denim-jeans.jpg",
+      "description": "Blue jeans and white boots on cobbles",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "knit-jumper",
+      "file": "Strippd/knit-jumper.jpg",
+      "description": "Red and white fair-isle knit jumper close-up",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "dress",
+      "file": "Strippd/dress.jpg",
+      "description": "Dresses on mannequins in a boutique",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "trainers",
+      "file": "Strippd/trainers.jpg",
+      "description": "White canvas trainers on grass",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "tote-bag",
+      "file": "Strippd/tote-bag.jpg",
+      "description": "Red canvas tote bag on a beach",
+      "width": 800,
+      "height": 534
+    }
+  ],
+  "BigPackage": [
+    {
+      "slug": "parcel-boxes",
+      "file": "BigPackage/parcel-boxes.jpg",
+      "description": "Cardboard shipping box with item label",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "parcel-single",
+      "file": "BigPackage/parcel-single.jpg",
+      "description": "Parcels on a counter (stand-in for parcel on doorstep)",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "delivery-van",
+      "file": "BigPackage/delivery-van.jpg",
+      "description": "White van parked by the coast",
+      "width": 800,
+      "height": 450
+    },
+    {
+      "slug": "warehouse",
+      "file": "BigPackage/warehouse.jpg",
+      "description": "Warehouse aisle with racking (sorting hub)",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "warehouse-racks",
+      "file": "BigPackage/warehouse-racks.jpg",
+      "description": "Empty orange pallet racks in a distribution centre",
+      "width": 800,
+      "height": 450
+    }
+  ],
+  "Lingbuy": [
+    {
+      "slug": "earbuds",
+      "file": "Lingbuy/earbuds.jpg",
+      "description": "Black wireless earbuds in charging case",
+      "width": 500,
+      "height": 500
+    },
+    {
+      "slug": "phone-case",
+      "file": "Lingbuy/phone-case.jpg",
+      "description": "Two patterned phone cases on white",
+      "width": 800,
+      "height": 534
+    },
+    {
+      "slug": "led-strip",
+      "file": "Lingbuy/led-strip.jpg",
+      "description": "Green LED strip glowing under a shelf",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "slug": "toaster",
+      "file": "Lingbuy/toaster.jpg",
+      "description": "White toaster with toast (kitchen appliance; stand-in for air fryer)",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "kids-toy",
+      "file": "Lingbuy/kids-toy.jpg",
+      "description": "Red and black toy robot",
+      "width": 600,
+      "height": 800
+    },
+    {
+      "slug": "kitchen-gadget",
+      "file": "Lingbuy/kitchen-gadget.jpg",
+      "description": "Colourful silicone pastry brushes",
+      "width": 534,
+      "height": 800
+    },
+    {
+      "slug": "backpack",
+      "file": "Lingbuy/backpack.jpg",
+      "description": "Open camera backpack",
+      "width": 800,
+      "height": 589
+    }
+  ],
+  "Bonk": [
+    {
+      "slug": "e-scooter",
+      "file": "Bonk/e-scooter.jpg",
+      "description": "Riding a scooter, POV of handlebar and feet",
+      "width": 800,
+      "height": 600
+    },
+    {
+      "slug": "e-bike",
+      "file": "Bonk/e-bike.jpg",
+      "description": "White folding electric bike",
+      "width": 800,
+      "height": 534
+    }
+  ],
+  "Amazin": [
+    {
+      "slug": "delivery-box",
+      "file": "Amazin/delivery-box.jpg",
+      "description": "Open cardboard box on white",
+      "width": 800,
+      "height": 800
+    },
+    {
+      "slug": "book",
+      "file": "Amazin/book.jpg",
+      "description": "Open books on a table with bookshelf",
+      "width": 800,
+      "height": 601
+    },
+    {
+      "slug": "kettle",
+      "file": "Amazin/kettle.jpg",
+      "description": "Copper kettle illustration on cream background",
+      "width": 784,
+      "height": 800
+    },
+    {
+      "slug": "phone-charger",
+      "file": "Amazin/phone-charger.jpg",
+      "description": "White USB charging cable on white",
+      "width": 800,
+      "height": 534
+    }
+  ],
+  "Teaseco": [
+    {
+      "slug": "milk",
+      "file": "Teaseco/milk.jpg",
+      "description": "Milk being poured into a glass",
+      "width": 536,
+      "height": 800
+    },
+    {
+      "slug": "bread",
+      "file": "Teaseco/bread.jpg",
+      "description": "Bread rolls and baguette in a paper bag",
+      "width": 800,
+      "height": 505
+    },
+    {
+      "slug": "bananas",
+      "file": "Teaseco/bananas.jpg",
+      "description": "Single banana on dark background",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "eggs",
+      "file": "Teaseco/eggs.jpg",
+      "description": "Brown eggs in a carton",
+      "width": 800,
+      "height": 536
+    },
+    {
+      "slug": "cheese",
+      "file": "Teaseco/cheese.jpg",
+      "description": "Stacked blocks of cheese",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "crisps",
+      "file": "Teaseco/crisps.jpg",
+      "description": "Plate of crisps with a sandwich",
+      "width": 800,
+      "height": 600
+    }
+  ],
+  "Shared": [
+    {
+      "slug": "avatar-1",
+      "file": "Shared/avatar-1.jpg",
+      "description": "Young man outdoors (avatar)",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "avatar-2",
+      "file": "Shared/avatar-2.jpg",
+      "description": "Young woman on a tree-lined road (avatar)",
+      "width": 800,
+      "height": 430
+    },
+    {
+      "slug": "avatar-3",
+      "file": "Shared/avatar-3.jpg",
+      "description": "Smiling man by a window (avatar)",
+      "width": 800,
+      "height": 533
+    },
+    {
+      "slug": "avatar-4",
+      "file": "Shared/avatar-4.jpg",
+      "description": "Smiling woman (avatar)",
+      "width": 800,
+      "height": 533
+    }
+  ]
+}

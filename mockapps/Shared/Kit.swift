@@ -488,6 +488,8 @@ struct ChatView: View {
                 TextField(placeholder, text: $draft, axis: .vertical)
                     .lineLimit(1...4)
                     .focused($focused)
+                    .submitLabel(.send)
+                    .onSubmit(send)
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .background(Color(hex: 0xEDEEF0), in: RoundedRectangle(cornerRadius: 22))
                 Button(action: send) {
@@ -626,12 +628,13 @@ struct SearchField: View {
     @Binding var text: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(placeholder, text: $text)
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.gray)
+            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(Color.gray))
+                .foregroundStyle(Color.black)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             if !text.isEmpty {
-                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.gray) }
                     .accessibilityLabel("Clear")
             }
         }

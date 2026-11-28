@@ -44,15 +44,16 @@ struct RideOption: Identifiable, Hashable {
     var icon: String
     var surge = false
     var promo = false
+    var photo = "car-compact"
 }
 
 let rideOptions: [RideOption] = [
-    RideOption(name: "RydeX", blurb: "Affordable everyday rides", seats: 4, mult: 1.0, etaMin: 3, icon: "car.fill", promo: true),
-    RideOption(name: "Wait & Save", blurb: "Wait a bit. Save a bit. Ponder life.", seats: 4, mult: 0.82, etaMin: 12, icon: "hourglass"),
-    RideOption(name: "Ryde Comfort", blurb: "Newer cars, extra legroom, quiet mode", seats: 4, mult: 1.28, etaMin: 4, icon: "car.side.fill", surge: true),
-    RideOption(name: "RydeXL", blurb: "Bigger cars for groups and IKEA hauls", seats: 6, mult: 1.62, etaMin: 6, icon: "bus.fill", surge: true),
-    RideOption(name: "Ryde Exec", blurb: "Black cars. Driver judges you silently.", seats: 4, mult: 2.35, etaMin: 7, icon: "car.rear.fill"),
-    RideOption(name: "Ryde Donkey", blurb: "Slow but scenic. Carrot tip not included.", seats: 1, mult: 0.25, etaMin: 45, icon: "hare.fill"),
+    RideOption(name: "RydeX", blurb: "Affordable everyday rides", seats: 4, mult: 1.0, etaMin: 3, icon: "car.fill", promo: true, photo: "car-compact"),
+    RideOption(name: "Wait & Save", blurb: "Wait a bit. Save a bit. Ponder life.", seats: 4, mult: 0.82, etaMin: 12, icon: "hourglass", photo: "car-sedan"),
+    RideOption(name: "Ryde Comfort", blurb: "Newer cars, extra legroom, quiet mode", seats: 4, mult: 1.28, etaMin: 4, icon: "car.side.fill", surge: true, photo: "car-electric"),
+    RideOption(name: "RydeXL", blurb: "Bigger cars for groups and IKEA hauls", seats: 6, mult: 1.62, etaMin: 6, icon: "bus.fill", surge: true, photo: "car-minivan"),
+    RideOption(name: "Ryde Exec", blurb: "Black cars. Driver judges you silently.", seats: 4, mult: 2.35, etaMin: 7, icon: "car.rear.fill", photo: "car-executive"),
+    RideOption(name: "Ryde Donkey", blurb: "Slow but scenic. Carrot tip not included.", seats: 1, mult: 0.25, etaMin: 45, icon: "hare.fill", photo: "donkey"),
 ]
 
 func fare(_ o: RideOption, _ p: Place) -> Double {
@@ -119,6 +120,11 @@ struct RydeHome: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 8)
 
+                FakeMap(label: "4 cars nearby", pickup: "You · Old Street")
+                    .frame(height: 170)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal, 16)
+
                 NavigationLink(value: RydeRoute.whereTo) {
                     HStack(spacing: 12) {
                         Image(systemName: "magnifyingglass").font(.title3.weight(.bold))
@@ -151,16 +157,36 @@ struct RydeHome: View {
                 }
 
                 Text("Suggestions").font(.title3.weight(.bold)).padding(.horizontal, 20)
-                HStack(spacing: 12) {
-                    ForEach([("Ride", "car.fill"), ("Reserve", "calendar"), ("Courier", "shippingbox.fill"), ("Donkey", "hare.fill")], id: \.0) { s in
-                        VStack(spacing: 8) {
-                            Image(systemName: s.1).font(.title2).frame(width: 74, height: 58)
-                                .background(Color(hex: 0xEEEEEE), in: RoundedRectangle(cornerRadius: 12))
+                HStack(spacing: 10) {
+                    ForEach([("Ride", "car-compact"), ("Reserve", "car-executive"), ("XL", "car-minivan"), ("Donkey", "donkey")], id: \.0) { s in
+                        VStack(spacing: 6) {
+                            Image(s.1).resizable().scaledToFill()
+                                .frame(maxWidth: .infinity).frame(height: 58).clipped()
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                             Text(s.0).font(.caption.weight(.semibold))
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
+
+                Text("Ways to ryde").font(.title3.weight(.bold)).padding(.horizontal, 20)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(rideOptions.prefix(5)) { o in
+                            VStack(alignment: .leading, spacing: 6) {
+                                ZStack(alignment: .topLeading) {
+                                    RydePhoto(name: o.photo, w: 200, h: 112, radius: 14)
+                                    if o.promo { Badge(text: "20% off", color: Color(hex: 0x1C8A55), filled: true).padding(8) }
+                                    else if o.surge { Badge(text: "Busy", color: .orange, filled: true).padding(8) }
+                                }
+                                Text(o.name).font(.headline)
+                                Text(o.blurb).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .frame(width: 200)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
 
                 ZStack(alignment: .leading) {
                     LinearGradient(colors: [Color(hex: 0x1C6B48), Color(hex: 0x2BD37A)], startPoint: .leading, endPoint: .trailing)
@@ -224,41 +250,85 @@ struct WhereToView: View {
 
 // MARK: - Map + options
 
+struct RydePhoto: View {
+    var name: String
+    var w: CGFloat
+    var h: CGFloat
+    var radius: CGFloat = 10
+    var body: some View {
+        Image(name).resizable().scaledToFill()
+            .frame(width: w, height: h).clipped()
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+}
+
+/// Night-city "map": dimmed aerial photo with a route Path and pickup/drop-off pins.
 struct FakeMap: View {
     var label: String
+    var pickup = "Old Street"
+    var dropoff: String? = nil
     var body: some View {
-        ZStack {
-            Color(hex: 0xE7ECEF)
-            Canvas { ctx, size in
-                for i in stride(from: 0.0, through: size.width, by: 46) {
-                    ctx.stroke(Path { $0.move(to: CGPoint(x: i, y: 0)); $0.addLine(to: CGPoint(x: i + 40, y: size.height)) },
-                               with: .color(.white), lineWidth: 7)
-                }
-                for j in stride(from: 0.0, through: size.height, by: 52) {
-                    ctx.stroke(Path { $0.move(to: CGPoint(x: 0, y: j)); $0.addLine(to: CGPoint(x: size.width, y: j + 18)) },
-                               with: .color(.white), lineWidth: 5)
-                }
-                ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.62, y: size.height * 0.12, width: 120, height: 70)),
-                         with: .color(Color(hex: 0xC8E6C9)))
-                var route = Path()
-                route.move(to: CGPoint(x: size.width * 0.2, y: size.height * 0.78))
-                route.addCurve(to: CGPoint(x: size.width * 0.8, y: size.height * 0.25),
-                               control1: CGPoint(x: size.width * 0.35, y: size.height * 0.2),
-                               control2: CGPoint(x: size.width * 0.6, y: size.height * 0.9))
-                ctx.stroke(route, with: .color(.black), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                ctx.fill(Path(ellipseIn: CGRect(x: size.width * 0.2 - 9, y: size.height * 0.78 - 9, width: 18, height: 18)), with: .color(.black))
-                ctx.fill(Path(CGRect(x: size.width * 0.8 - 9, y: size.height * 0.25 - 9, width: 18, height: 18)), with: .color(.black))
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let a = CGPoint(x: w * 0.2, y: h * 0.74)
+            let b = CGPoint(x: w * 0.8, y: h * 0.28)
+            let route = Path { p in
+                p.move(to: a)
+                p.addLine(to: CGPoint(x: w * 0.2, y: h * 0.55))
+                p.addQuadCurve(to: CGPoint(x: w * 0.48, y: h * 0.48), control: CGPoint(x: w * 0.22, y: h * 0.46))
+                p.addLine(to: CGPoint(x: w * 0.62, y: h * 0.5))
+                p.addQuadCurve(to: CGPoint(x: w * 0.8, y: h * 0.38), control: CGPoint(x: w * 0.8, y: h * 0.52))
+                p.addLine(to: b)
             }
-            VStack {
-                HStack {
+            ZStack {
+                Image("map-night-city").resizable().scaledToFill()
+                    .frame(width: w, height: h).clipped()
+                    .saturation(0.35)
+                    .overlay(Color.black.opacity(0.45))
+                route.stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+                route.stroke(rydeBrand.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                // pickup pin
+                ZStack {
+                    Circle().fill(rydeBrand.accent.opacity(0.3)).frame(width: 34, height: 34)
+                    Circle().fill(.white).frame(width: 16, height: 16)
+                    Circle().fill(.black).frame(width: 8, height: 8)
+                }
+                .position(a)
+                pinLabel(pickup, icon: "figure.wave").position(x: min(max(a.x + 40, 70), w - 70), y: a.y + 28)
+                // drop-off pin
+                ZStack {
+                    Rectangle().fill(.white).frame(width: 18, height: 18)
+                    Rectangle().fill(.black).frame(width: 8, height: 8)
+                }
+                .shadow(radius: 3)
+                .position(b)
+                if let dropoff {
+                    pinLabel(dropoff, icon: "flag.checkered").position(x: min(max(b.x - 30, 80), w - 80), y: max(b.y - 28, 16))
+                }
+                VStack {
+                    HStack {
+                        Spacer()
+                        Text(label).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.black.opacity(0.85), in: Capsule()).foregroundStyle(.white)
+                    }
                     Spacer()
-                    Text(label).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.black, in: Capsule()).foregroundStyle(.white)
                 }
-                Spacer()
+                .padding(12)
             }
-            .padding(12)
         }
+        .clipped()
+    }
+
+    func pinLabel(_ t: String, icon: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.caption2.weight(.bold))
+            Text(t).font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(.white, in: RoundedRectangle(cornerRadius: 6))
+        .foregroundStyle(.black)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+        .frame(maxWidth: 160)
     }
 }
 
@@ -271,11 +341,12 @@ struct RideOptionsView: View {
     var body: some View {
         let option = rideOptions.first { $0.name == selected }!
         VStack(spacing: 0) {
-            FakeMap(label: "\(place.minutes) min · \(String(format: "%.1f", place.miles)) mi")
-                .frame(height: 200)
+            FakeMap(label: "\(place.minutes) min · \(String(format: "%.1f", place.miles)) mi", dropoff: place.name)
+                .frame(height: 230)
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("Choose a ride").font(.headline).padding(.vertical, 10)
+                    Capsule().fill(Color.gray.opacity(0.35)).frame(width: 40, height: 5).padding(.top, 8)
+                    Text("Choose a ride").font(.title3.weight(.bold)).padding(.vertical, 8)
                     InfoBanner(icon: "bolt.fill", title: "Busy area · Fares are higher than usual",
                                message: "Some rides have surge pricing. Wait & Save or the donkey are cheaper.", color: .orange)
                         .padding(.bottom, 8)
@@ -283,7 +354,11 @@ struct RideOptionsView: View {
                         Button { selected = o.name } label: { optionRow(o) }.buttonStyle(.plain)
                     }
                 }
+                .padding(.bottom, 8)
             }
+            .background(.white)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
+            .padding(.top, -16)
             BottomBar {
                 HStack {
                     Image(systemName: "creditcard.fill")
@@ -299,6 +374,13 @@ struct RideOptionsView: View {
         .sheet(isPresented: $confirming) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Confirm your pickup spot").font(.title2.weight(.bold))
+                HStack(spacing: 12) {
+                    RydePhoto(name: option.photo, w: 90, h: 60)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(option.name).font(.headline)
+                        Text("\(option.etaMin) min away · \(option.seats) seats").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
                 RowCell(icon: "figure.wave", iconColor: .black, title: "Old Street Station, Exit 2",
                         subtitle: "Stand by the coffee cart. Look approachable.", chevron: false)
                 Divider()
@@ -311,25 +393,30 @@ struct RideOptionsView: View {
                 }
             }
             .padding(20)
-            .presentationDetents([.medium])
+            .presentationDetents([.fraction(0.58)])
         }
     }
 
     func optionRow(_ o: RideOption) -> some View {
         let price = fare(o, place)
         let isSel = o.name == selected
-        return HStack(spacing: 14) {
-            Image(systemName: o.icon).font(.system(size: 30)).frame(width: 64, height: 48)
+        return HStack(spacing: 12) {
+            RydePhoto(name: o.photo, w: 76, h: 54)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(o.name).font(.headline)
+                    Text(o.name).font(.headline).lineLimit(1)
                     Image(systemName: "person.fill").font(.caption)
                     Text("\(o.seats)").font(.subheadline)
-                    if o.surge { Badge(text: "Surge 1.4×", color: .orange) }
-                    if o.promo { Badge(text: "20% off", color: Color(hex: 0x1C8A55)) }
+                }
+                if o.surge || o.promo {
+                    HStack(spacing: 6) {
+                        if o.surge { Badge(text: "Surge 1.4×", color: .orange) }
+                        if o.promo { Badge(text: "20% off", color: Color(hex: 0x1C8A55)) }
+                        if o.name == "RydeX" { Badge(text: "Fastest", color: .blue) }
+                    }
                 }
                 Text("\(clock(plus: o.etaMin + place.minutes)) drop-off · \(o.etaMin) min away").font(.subheadline)
-                Text(o.blurb).font(.caption).foregroundStyle(.secondary)
+                Text(o.blurb).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -362,14 +449,14 @@ struct SearchingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FakeMap(label: matched ? "Driver 3 min away" : "Searching…").frame(height: 280)
+            FakeMap(label: matched ? "Driver 3 min away" : "Searching…", dropoff: place.name).frame(height: 260)
             VStack(alignment: .leading, spacing: 16) {
                 if !matched {
                     HStack(spacing: 14) {
                         ZStack {
                             Circle().stroke(Color.black.opacity(0.2), lineWidth: 6).frame(width: 52, height: 52)
                                 .scaleEffect(pulse ? 1.25 : 0.85).opacity(pulse ? 0.2 : 1)
-                            Image(systemName: option.icon).font(.title2)
+                            RydePhoto(name: option.photo, w: 44, h: 44, radius: 22)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Finding your driver…").font(.title2.weight(.bold))
@@ -380,14 +467,18 @@ struct SearchingView: View {
                 } else {
                     Text("Gary is on the way").font(.title2.weight(.bold))
                     HStack(spacing: 14) {
-                        Image(systemName: "person.crop.circle.fill").font(.system(size: 50))
+                        Image("avatar-1").resizable().scaledToFill().frame(width: 54, height: 54).clipShape(Circle())
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Gary · 4.91 ★").font(.headline)
                             Text("Toyota Prius-ish · Silver").foregroundStyle(.secondary)
+                            Text("8,214 trips · 6 yrs on Ryde").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("LR19 RYD").font(.headline.monospaced()).padding(8)
+                        VStack(spacing: 6) {
+                            RydePhoto(name: option.photo, w: 74, h: 44, radius: 8)
+                            Text("LR19 RYD").font(.subheadline.monospaced().weight(.bold)).padding(.horizontal, 6).padding(.vertical, 4)
                             .background(Color(hex: 0xFFD400), in: RoundedRectangle(cornerRadius: 6))
+                        }
                     }
                     NavigationLink(value: RydeRoute.chat) {
                         HStack {
@@ -412,11 +503,15 @@ struct SearchingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { withAnimation { matched = true } }
+            RydeLive.start(place: place, option: option, price: gbp(fare(option, place) * (option.promo ? 0.8 : 1)))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
+                withAnimation { matched = true }
+                RydeLive.matched()
+            }
         }
         .confirmationDialog(matched ? "Cancel this ride? A £4.00 cancellation fee may apply." : "Cancel your ride request?",
                             isPresented: $askCancel, titleVisibility: .visible) {
-            Button("Yes, cancel", role: .destructive) { popToRoot() }
+            Button("Yes, cancel", role: .destructive) { RydeLive.end(); popToRoot() }
             Button("Keep searching", role: .cancel) {}
         }
     }
@@ -459,5 +554,46 @@ struct RydeAccount: View {
             }
         }
         .navigationTitle("Account")
+    }
+}
+
+
+// MARK: - Live Activity (lock screen + Dynamic Island)
+
+import ActivityKit
+
+enum RydeLive {
+    static var activity: Activity<RydeActivityAttributes>?
+    static var timer: Timer?
+
+    static func start(place: Place, option: RideOption, price: String) {
+        LiveActivities.endAll(RydeActivityAttributes.self)
+        let attrs = RydeActivityAttributes(driverName: "Gary", car: "Toyota Prius-ish · Silver", plate: "LR19 RYD",
+                                           tier: option.name, destination: place.name, price: price)
+        activity = LiveActivities.start(attrs, .init(status: "Finding your driver…", etaMinutes: 0,
+                                                     arrival: Date().addingTimeInterval(60 * 4), progress: 0.05))
+    }
+
+    /// Driver matched: count down 3 minutes and creep the progress bar towards pickup.
+    static func matched() {
+        let arrival = Date().addingTimeInterval(180)
+        LiveActivities.update(activity, .init(status: "Gary is on the way", etaMinutes: 3, arrival: arrival, progress: 0.15))
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { t in
+            let left = arrival.timeIntervalSinceNow
+            if left <= 0 {
+                LiveActivities.update(activity, .init(status: "Gary has arrived", etaMinutes: 0, arrival: Date(), progress: 1))
+                t.invalidate(); return
+            }
+            let mins = Int(ceil(left / 60))
+            LiveActivities.update(activity, .init(status: mins <= 1 ? "Arriving now" : "Gary is on the way",
+                                                  etaMinutes: mins, arrival: arrival, progress: 0.15 + 0.85 * (1 - left / 180)))
+        }
+    }
+
+    static func end() {
+        timer?.invalidate()
+        LiveActivities.endAll(RydeActivityAttributes.self)
+        activity = nil
     }
 }

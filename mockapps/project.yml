@@ -30,10 +30,52 @@ targetTemplates:
 targets:
   Grubroo:
     templates: [MockApp]
-    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Eat Me" } }
+    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Eat Me", INFOPLIST_KEY_NSSupportsLiveActivities: YES } }
+    dependencies:
+      - target: GrubrooWidgets
+        embed: true
+  GrubrooWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/LiveActivityAttributes.swift
+    info:
+      path: Widgets/Grubroo-Info.plist
+      properties:
+        CFBundleDisplayName: "Eat Me"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.Grubroo.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EATME"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
   Ryde:
     templates: [MockApp]
-    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Ryde Me" } }
+    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Ryde Me", INFOPLIST_KEY_NSSupportsLiveActivities: YES } }
+    dependencies:
+      - target: RydeWidgets
+        embed: true
+  RydeWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/LiveActivityAttributes.swift
+    info:
+      path: Widgets/Ryde-Info.plist
+      properties:
+        CFBundleDisplayName: "Ryde Me"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.Ryde.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_RYDE"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
   FleeBay:
     templates: [MockApp]
     settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: FondleBay } }
@@ -42,7 +84,28 @@ targets:
     settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: Strippd } }
   Nevri:
     templates: [MockApp]
-    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Big Package" } }
+    settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: "Big Package", INFOPLIST_KEY_NSSupportsLiveActivities: YES } }
+    dependencies:
+      - target: NevriWidgets
+        embed: true
+  NevriWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared/LiveActivityAttributes.swift
+    info:
+      path: Widgets/Nevri-Info.plist
+      properties:
+        CFBundleDisplayName: "Big Package"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.tomer.mock.Nevri.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_BIGPACKAGE"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
   Lingbuy:
     templates: [MockApp]
     settings: { base: { INFOPLIST_KEY_CFBundleDisplayName: Lingbuy } }
