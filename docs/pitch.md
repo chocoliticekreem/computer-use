@@ -11,10 +11,10 @@
 | # | Moment | Task | Stops at |
 |-|-|-|-|
 | 1 | **Before you buy:** "Popeyes tonight: Uber Eats or Deliveroo?" | Build the same basket in both apps and compare full totals: item, delivery, service and small-order fees, promos | Basket total. Checkout is never reached (payment guard). |
-| 2 | **After you buy:** "Where's my Joybuy order?" | Open Joybuy → orders → latest → status and ETA | Read only |
-| 3 | **When it goes wrong:** "Deliveroo forgot my drink." | Help → missing item → prepared report | **Approval gate.** Nothing is sent unless you approve. |
+| 2 | **When it goes wrong:** "Deliveroo forgot my drink." | Help → missing item → prepared report | **Approval gate.** Nothing is sent unless you approve. |
+| 3 | **The next order:** "Where's my Joybuy order?" | Open Joybuy → orders → latest → status and ETA | Read only |
 
-Arc: before you buy, after you buy, when it goes wrong. Close: "Because Tomer can use any app you can."
+Arc: tonight's dinner (cheapest app), the drink that never came, the parcel still on its way. Close: "Because Tomer can use any app you can."
 Off-limits on the demo phone, enforced in code: Photos, App Store, Wallet, payment apps, Camera, Messages, Mail.
 
 ---
