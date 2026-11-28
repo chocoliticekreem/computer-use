@@ -23,8 +23,8 @@ ENV = Path(__file__).resolve().parents[2] / ".env"
 ELEVEN = "https://api.elevenlabs.io/v1"
 DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # George: warm British narrator (ELEVENLABS_VOICE_ID overrides)
 TTS_MODEL = "eleven_turbo_v2_5"  # ~0.3s and honours style; ELEVENLABS_TTS_MODEL overrides
-# Slower, breathier, more characterful delivery.
-VOICE_SETTINGS = {"stability": 0.3, "similarity_boost": 0.8, "style": 0.65, "use_speaker_boost": True, "speed": 0.92}
+# Lively, casual delivery at natural speed (low stability = more expressive intonation).
+VOICE_SETTINGS = {"stability": 0.25, "similarity_boost": 0.85, "style": 0.7, "use_speaker_boost": True, "speed": 0.95}
 
 
 def _cfg(key: str) -> str | None:

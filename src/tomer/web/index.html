@@ -790,31 +790,26 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
   // Light, stage-safe British banter for the spoken lines.
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const LINES = {
-    start: ["Leave it with me, darling:", "On it, babe:", "Ooh, I like this one:", "Consider it done, love:"],
-    open: (n) => pick([`Popping into ${n}.`, `Right, ${n} it is.`, `Opening ${n} for you.`, `Let's have a little look in ${n}.`]),
-    noteTease: [" Not bad at all.", " I do like a bargain.", "", "", " Hmm, interesting."],
-    approve: (h) => pick([`Just need your OK, babe: ${h}. Say yes and it's done.`, `Say yes and I'll sort it for you, darling: ${h}.`, `Your call, love: ${h}. Shall I?`]),
-    done: ["All sorted, darling.", "There you go, babe.", "Done and dusted.", "Found it, love."],
+  const LINES = {  // casual friend, not a teacher: short, contractions, fillers
+    start: ["Ooh, okay. Leave it with me.", "Right, on it, babe.", "Okay so, give me a sec.", "Ooh, fun. On it.", "Mm, okay, let's see."],
+    open: (n) => pick([`Okay, popping into ${n}…`, `Right, ${n}…`, `Ooh, ${n}, hang on…`, `Okay so, ${n}…`]),
+    noteTease: [" Nice.", " Ooh, not bad.", " Hmm, okay.", "", ""],
+    approve: (h) => pick([`Okay so, ${h}. Want me to do it, babe?`, `Hmm, right, ${h}. Yes or no, darling?`, `Ooh, ${h}. Shall I?`]),
+    done: ["Okay so…", "Ooh, right…", "Done, babe.", "Right, sorted."],
   };
   // Running commentary: queued behind current speech, but dropped if a line is already waiting (never piles up).
   function narrate(text) {
     if (VOICE.n >= 2) return;
     speak(text, { queue: true });
   }
-  const shortTask = (t) => {
-    t = plainText(t).replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
-    if (t.length > 110) t = t.slice(0, 110).replace(/\s+\S*$/, "") + "…";
-    return t.charAt(0).toLowerCase() + t.slice(1);
-  };
   // "Munch Box basket: subtotal £5.49, … total £14.81" -> "Noted Munch Box at £14.81."
   function noteLine(content) {
     const c = plainText(content || "");
     const who = (c.split(/[:\n]/)[0] || "").replace(/\b(basket|order|checkout|summary|prices?|totals?)\b/gi, "").replace(/\s+/g, " ").trim();
     const tots = [...c.matchAll(/\btotal\b[^£$€\d]{0,20}([£$€]\s?\d[\d,]*(?:\.\d{2})?)/gi)];
     const tot = tots.pop() || c.match(/([£$€]\s?\d[\d,]*(?:\.\d{2})?)(?![\s\S]*[£$€]\d)/);
-    if (who && who.length <= 40 && tot) return `Noted ${who} at ${tot[1].replace(/\s/g, "")}.`;
-    if (tot) return `Noted ${tot[1].replace(/\s/g, "")}.`;
+    if (who && who.length <= 40 && tot) return `Ooh, ${who}'s ${tot[1].replace(/\s/g, "")}.`;
+    if (tot) return `Okay, ${tot[1].replace(/\s/g, "")}.`;
     return null;
   }
   const VA = { active: false };  // ElevenLabs voice agent session state (filled in below)
@@ -1209,7 +1204,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
           add(hr);
         }
         S.runStart = e.ts; S.busy = true; S.pending = null; S.screenSinceAction = true;
-        if (live && e.task) speak(pick(LINES.start) + " " + shortTask(e.task) + ".");
+        if (live && e.task) speak(pick(LINES.start));
         const q = quickFor(e.task);
         const meta = document.createElement("div");
         meta.className = "meta-line";

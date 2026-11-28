@@ -10,3 +10,6 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The 'Wait & Save' option is the cheapest ride type and appears as a selectable card in the ride options list
 - After selecting a ride option, the 'Request Wait & Save' button at the bottom of the screen confirms the ride selection
 - The 'Confirm pickup' button appears after ride selection and finalizes the ride request
+- Ride options are listed vertically with prices on the right; the cheapest option is typically at the top of the list
+- The 'Request [Option Name]' button at the bottom of the screen is the final action to book the selected ride option
+- After selecting a ride option, the bottom button changes to 'Request [Option Name]' to confirm the booking
