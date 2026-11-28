@@ -77,12 +77,10 @@ class PhonedDriver:
         self._call("/back")
 
     def open_app(self, name: str) -> None:
-        try:
-            self._call("/open_app", name=name)
-        except RuntimeError:
-            # Spotlight hasn't always indexed a freshly installed mock app: launch it by bundle id instead.
-            if not self._launch_mock(name):
-                raise
+        # Demo apps: a fresh launch by bundle id (clean basket/state every run, no Spotlight indexing lag).
+        if self._launch_mock(name):
+            return
+        self._call("/open_app", name=name)
 
     def _launch_mock(self, name: str) -> bool:
         bundle = MOCK_BUNDLES.get(re.sub(r"[^a-z]", "", name.lower()))

@@ -140,6 +140,11 @@ final class InputEngine {
         if !bad.isEmpty { return bad }
         let gap = reportGapMs
         sink.sendKeyboard(0, [])
+        // iOS drops the first keystroke after the link has been idle / after a pointer click focused the
+        // field ("12" arrived as "2"). Wake the keyboard path with a bare Shift tap, then give it a beat.
+        await sleepMs(120)
+        sink.sendKeyboard(0x02, []); await sleepMs(60)
+        sink.sendKeyboard(0, []); await sleepMs(150)
         var shiftHeld = false
         for ch in text {
             guard let (u, shift) = USKeymap.usage(for: ch) else { continue }

@@ -300,6 +300,20 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 .cmp.win .cmp-note { color: var(--accent); font-weight: 500; }
 .cmp.win .cmp-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .r-answer { padding: 18px 24px 22px; font-size: 18px; line-height: 1.6; color: var(--ink); white-space: pre-wrap; }
+.md { white-space: normal; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p { margin: 0 0 .7em; }
+.md h5 { margin: .9em 0 .35em; font-size: 1em; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.md ul, .md ol { margin: 0 0 .7em; padding-left: 1.3em; }
+.md li { margin: .15em 0; }
+.md strong { font-weight: 600; color: var(--ink); }
+.md code { font-family: var(--mono); font-size: .88em; padding: 1px 5px; border-radius: 5px; background: var(--sunken); }
+.md-tw { overflow-x: auto; margin: .3em 0 .8em; }
+.md-t { border-collapse: collapse; font-size: .92em; min-width: 60%; font-variant-numeric: tabular-nums; }
+.md-t th, .md-t td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.md-t th { font-weight: 600; color: var(--muted); font-size: .9em; border-bottom-color: var(--line-2); }
+.h-advice.md, .h-advice .md { white-space: normal; }
 .r-answer mark { background: none; color: var(--ink); font-weight: 600; }
 .r-answer.quiet { font-size: 16px; color: var(--muted); }
 .r-answer.quiet mark { color: var(--muted); font-weight: 500; }
@@ -379,6 +393,97 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* Demo-safe badge + memory/helper cards */
+.safe-badge {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; max-width: 100%; margin: -6px 0 16px;
+  padding: 6px 12px 6px 9px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-line);
+  color: var(--accent); font-size: 14px; line-height: 1.35; cursor: help; animation: rise .25s var(--ease) both;
+}
+.safe-badge svg.i { width: 16px; height: 16px; }
+.safe-badge b { font-weight: 600; white-space: nowrap; }
+.safe-badge span { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.safe-badge span em { font-style: normal; color: var(--ink); font-weight: 500; }
+.step.soft .ic { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+.step.soft .tx { font-size: 16px; }
+.step.soft .tx b { color: var(--ink); font-weight: 500; }
+.step.check .ic { color: var(--ink); }
+.step.check .tx { font-size: 16px; }
+.step.check .tx b { color: var(--ink); font-weight: 500; }
+.step.helper { align-items: start; }
+.step.helper .tx { font-size: 16px; padding-top: 6px; }
+.step.helper .tx > b { color: var(--ink); font-weight: 500; }
+.h-q { margin-top: 2px; color: var(--faint); font-size: 14px; }
+.h-advice {
+  margin-top: 8px; padding: 10px 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line-2);
+  color: var(--ink); font-size: 15px; line-height: 1.5; white-space: normal; animation: rise .25s var(--ease) both;
+}
+.h-advice.wait { color: var(--faint); }
+.h-advice.wait::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--ink); vertical-align: 1px; animation: blink 1.2s ease-in-out infinite; }
+.linkbtn { color: var(--accent); font-size: 14px; font-weight: 500; padding: 0; margin-left: 6px; }
+.linkbtn:hover { text-decoration: underline; }
+.reflect { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; color: var(--faint); font-size: 15px; animation: rise .25s var(--ease) both; transition: opacity .4s; }
+.reflect i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: blink 1.2s ease-in-out infinite; margin-left: 13px; }
+.reflect.gone { opacity: 0; }
+
+.learned {
+  position: relative; overflow: hidden; margin: 10px 0 8px; padding: 18px 22px 16px; border-radius: 12px;
+  background: linear-gradient(180deg, var(--accent-soft), rgba(31,78,216,0) 70%), var(--bg);
+  border: 1px solid var(--accent-line); box-shadow: 0 10px 30px -22px rgba(31,78,216,.6);
+  animation: learnin .5s var(--ease) both;
+}
+.learned::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(31,78,216,.10) 50%, transparent 65%);
+  transform: translateX(-100%); animation: sweep 1.4s .25s var(--ease) both;
+}
+@keyframes learnin { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes sweep { to { transform: translateX(100%); } }
+.l-head { display: flex; align-items: center; gap: 12px; }
+.l-badge { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; animation: pop .5s .15s var(--ease) both; }
+.l-badge svg.i { width: 19px; height: 19px; }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+.l-head h4 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.l-sub { font-size: 14px; color: var(--muted); }
+.l-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.l-list li { position: relative; padding-left: 20px; font-size: 15.5px; line-height: 1.5; color: var(--ink); animation: rise .3s var(--ease) both; }
+.l-list li::before { content: ""; position: absolute; left: 3px; top: .62em; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); transform: rotate(45deg); }
+.l-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.l-foot svg.i { width: 16px; height: 16px; color: var(--accent); }
+.l-foot .linkbtn { margin-left: auto; }
+
+/* Lessons side sheet */
+.ksheet { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.ksheet .scrim { position: absolute; inset: 0; background: rgba(20,20,19,.18); opacity: 0; transition: opacity .2s; }
+.ksheet .kpanel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 92vw); display: flex; flex-direction: column;
+  background: var(--bg); border-left: 1px solid var(--line-2); box-shadow: -20px 0 50px -30px rgba(20,20,19,.35);
+  transform: translateX(calc(100% + 80px)); visibility: hidden; transition: transform .25s var(--ease), visibility 0s .25s;
+}
+.ksheet.open { pointer-events: auto; }
+.ksheet.open .scrim { opacity: 1; }
+.ksheet.open .kpanel { transform: none; visibility: visible; transition: transform .25s var(--ease), visibility 0s; }
+.k-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
+.k-head h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.k-head p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.k-head .iconbtn { margin-left: auto; flex: none; width: 34px; height: 34px; }
+.k-body { flex: 1; overflow-y: auto; padding: 8px 22px 24px; scrollbar-width: thin; }
+.k-sec { margin: 18px 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.k-app { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.k-app h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.k-app h3 small { font-weight: 400; color: var(--faint); font-size: 13px; font-family: var(--mono); }
+.k-app ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.k-app li { font-size: 14.5px; line-height: 1.45; color: var(--muted); }
+.k-pb { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.k-pb summary { cursor: pointer; list-style: none; }
+.k-pb summary::-webkit-details-marker { display: none; }
+.k-pb .pb-app { font-size: 15px; font-weight: 600; }
+.k-pb .pb-app small { font-weight: 400; color: var(--faint); font-size: 13px; margin-left: 6px; }
+.k-pb .pb-task { font-size: 14px; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.k-pb[open] .pb-task { -webkit-line-clamp: unset; }
+.k-pb ol { margin: 8px 0 2px; padding-left: 0; list-style: none; display: grid; gap: 3px; }
+.k-pb ol li { font-size: 14px; color: var(--ink); line-height: 1.45; }
+.k-empty { padding: 30px 0; color: var(--faint); font-size: 15px; }
+
 @media (max-width: 1300px) {
   .feed { padding: 30px 32px 20px; }
   .composer { padding: 12px 32px 16px; }
@@ -401,6 +506,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       <div class="status" id="pill" data-s="idle" role="status" aria-live="polite"><span class="dot"></span><span id="pillText">Idle</span></div>
     </div>
     <div class="top-right">
+      <button class="ghost" id="lessonsBtn" title="What Tomer has learned from its own runs" aria-haspopup="dialog"></button>
       <button class="ghost" id="voiceBtn" aria-pressed="true" title="Read updates aloud"></button>
       <button class="stop" id="stopBtn"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop</button>
     </div>
@@ -469,6 +575,16 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       <div class="toast" id="toast"></div>
     </section>
   </main>
+  <div class="ksheet" id="ksheet" role="dialog" aria-modal="true" aria-labelledby="kTitle" aria-hidden="true">
+    <div class="scrim" id="kScrim"></div>
+    <aside class="kpanel">
+      <div class="k-head">
+        <div><h2 id="kTitle">What Tomer has learned</h2><p>Written by Tomer after each run, read before the next one.</p></div>
+        <button type="button" class="iconbtn" id="kClose" aria-label="Close"></button>
+      </div>
+      <div class="k-body" id="kBody"></div>
+    </aside>
+  </div>
 </div>
 
 <script>
@@ -499,6 +615,11 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+    brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/>',
+    hand: '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+    book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="m9 9.5 2 2 4-4"/>',
+    listcheck: '<path d="M11 18H3"/><path d="m15 18 2 2 4-4"/><path d="M16 12H3"/><path d="M16 6H3"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   };
   const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
@@ -515,10 +636,70 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // ---------- Tiny safe markdown: escape first, then bold/italic/code, headings, lists, pipe tables ----------
+  const unslash = (s) => String(s ?? "").replace(/\\n/g, "\n");
+  function mdInline(h) {  // h is already HTML-escaped
+    const codes = [];
+    h = h.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+    h = h.replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, "<strong>$1</strong>")
+      .replace(/__(?=\S)([^_\n]*?\S)__/g, "<strong>$1</strong>")
+      .replace(/(^|[^*\w])\*(?=\S)([^*\n]*?\S)\*(?![*\w])/g, "$1<em>$2</em>");
+    return h.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+  }
+  const cells = (ln) => ln.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  const isSep = (ln) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(ln);
+  function md(text) {
+    const lines = esc(unslash(text).trim()).split(/\r?\n/);
+    const out = [];
+    let para = [], list = null;
+    const flushP = () => { if (para.length) out.push(`<p>${para.map(mdInline).join("<br>")}</p>`); para = []; };
+    const flushL = () => { if (list) out.push(`<${list.tag}>${list.items.map((x) => `<li>${mdInline(x)}</li>`).join("")}</${list.tag}>`); list = null; };
+    const flush = () => { flushP(); flushL(); };
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      let m;
+      if (!ln.trim()) { flush(); continue; }
+      if (/^\s*([-*_])\s*(\1\s*){2,}$/.test(ln)) { flush(); continue; }
+      if ((m = /^\s*#{1,6}\s+(.*?)\s*#*\s*$/.exec(ln))) { flush(); out.push(`<h5>${mdInline(m[1])}</h5>`); continue; }
+      if (ln.includes("|") && i + 1 < lines.length && isSep(lines[i + 1])) {
+        flush();
+        const head = cells(ln), rows = [];
+        i += 2;
+        while (i < lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(cells(lines[i++]));
+        i--;
+        out.push(`<div class="md-tw"><table class="md-t"><thead><tr>${head.map((c) => `<th>${mdInline(c)}</th>`).join("")}</tr></thead>`
+          + `<tbody>${rows.map((r) => `<tr>${head.map((_, j) => `<td>${mdInline(r[j] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+        continue;
+      }
+      const ul = /^\s*[-*•]\s+(.*)$/.exec(ln), ol = /^\s*\d+[.)]\s+(.*)$/.exec(ln);
+      if (ul || ol) {
+        const tag = ul ? "ul" : "ol";
+        flushP();
+        if (list && list.tag !== tag) flushL();
+        if (!list) list = { tag, items: [] };
+        list.items.push((ul || ol)[1]);
+        continue;
+      }
+      if (list && /^\s{2,}\S/.test(ln)) { list.items[list.items.length - 1] += " " + ln.trim(); continue; }
+      flushL();
+      para.push(ln);
+    }
+    flush();
+    return out.join("");
+  }
+  // Plain text for speech, parsing and labels.
+  function plainText(text) {
+    return unslash(text).split(/\r?\n/).filter((ln) => !isSep(ln)).map((ln) => {
+      ln = ln.replace(/^\s*#{1,6}\s+/, "");
+      if (/^\s*\|.*\|\s*$/.test(ln)) ln = cells(ln).filter(Boolean).join(", ");
+      return ln;
+    }).join("\n").replace(/\*\*|__|`/g, "").replace(/(^|[^*\w])\*(?=\S)([^*\n]*?\S)\*(?![*\w])/g, "$1$2");
+  }
+
   const trunc = (s, n) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 
   const S = {
-    events: [], keys: new Set(), busy: false, driver: "", pending: null,
+    events: [], keys: new Set(), busy: false, pre: [], inRun: false, driver: "", pending: null,
     runStart: null, lastEventAt: Date.now(), lastKind: null, sse: "connecting",
     screen: null, front: "A", speakOn: true, screenSinceAction: true, lastTool: null, hasFrame: false,
   };
@@ -535,6 +716,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 
   function speak(text) {
     if (!S.speakOn || !text || !("speechSynthesis" in window)) return;
+    text = plainText(text).replace(/\s*\n+\s*/g, ". ").replace(/\.\s*\./g, ".");
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-GB";
@@ -689,7 +871,8 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
 
   function receipt(e) {
-    const answer = String(e.answer || "");
+    const rawAnswer = String(e.answer || "");
+    const answer = plainText(rawAnswer);
     const neutral = /^(Stopped by user|Step budget exhausted|Failed:)/.test(answer);
     const pair = neutral ? null : appTotals(answer);
     const amounts = pair ? [] : extractAmounts(answer).slice(0, 4);
@@ -697,7 +880,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     if (heroIdx < 0 && amounts.length === 1) heroIdx = 0;
     const amountsHTML = pair ? compareHTML(pair) : amounts.length ? `<div class="r-amounts">${amounts.map((a, i) =>
       `<div class="amt${i === heroIdx ? " top" : ""}"><div class="amt-label">${esc(sentence(a.label) || "Amount")}</div><div class="amt-val">${esc(a.value)}</div></div>`).join("")}</div>` : "";
-    const body = esc(answer).replace(/£\s?\d[\d,]*(?:\.\d{1,2})?/g, (x) => `<mark>${x}</mark>`);
+    const body = md(rawAnswer).replace(/£\s?\d[\d,]*(?:\.\d{1,2})?/g, (x) => `<mark>${x}</mark>`);
     const elapsed = S.runStart ? fmtDur(e.ts - S.runStart) : "—";
     const approvals = S.events.filter((x) => x.kind === "approval_result");
     const okCount = approvals.filter((x) => x.approved).length;
@@ -706,7 +889,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     const clock = new Date(e.ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const sub = [`${steps} step${steps === 1 ? "" : "s"}`, elapsed, gate, clock].join(" · ");
     const feeCount = pair ? pair.reduce((n, x) => n + x.fees.length, 0) : 0;
-    const answerHTML = pair && feeCount >= 2 ? "" : `<div class="r-answer${pair ? " quiet" : ""}">${body || "No report."}</div>`;
+    const answerHTML = pair && feeCount >= 2 ? "" : `<div class="r-answer md${pair ? " quiet" : ""}">${body || "No report."}</div>`;
     const title = /^Stopped by user/.test(answer) ? "Stopped" : /^Failed:/.test(answer) ? "Couldn't finish" : /^Step budget/.test(answer) ? "Ran out of steps" : "Done";
     const el = document.createElement("article");
     el.className = "receipt" + (neutral ? " neutral" : "");
@@ -732,9 +915,190 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 
   function quickFor(task) { return QUICK.find((q) => q.task === task); }
 
+  // ---------- Demo-safe swaps, memory and helper cards ----------
+  // Mirrors MOCK_APPS in agent.py, only to label the swap; the agent does the real rewriting.
+  const MOCK = {
+    "uber eats": "Munch Box", "deliveroo": "Eat Me", "just eat": "Eat Me", "uber": "Ryde Me",
+    "ebay": "FondleBay", "vinted": "Strippd", "evri": "Big Package", "joybuy": "Lingbuy", "bolt": "Bonk",
+    "amazon": "Amazin", "tesco": "Tease-co", "popeyes": "Pop Thighs", "jd wetherspoon": "WetHerSpoons",
+    "wetherspoons": "WetHerSpoons", "wetherspoon": "WetHerSpoons", "spoons": "WetHerSpoons", "greene king": "Greene Kink",
+  };
+  const MOCK_RE = new RegExp("\\b(" + Object.keys(MOCK).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "gi");
+  const NICE = {};
+  Object.values(MOCK).forEach((v) => { NICE[v.toLowerCase()] = v; });
+  const titleCase = (s) => String(s || "").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const appName = (a) => NICE[String(a || "").toLowerCase()] || titleCase(a);
+  const joinAnd = (xs) => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+
+  function swapsOf(original) {
+    const seen = new Map();
+    for (const m of String(original || "").matchAll(MOCK_RE)) {
+      const real = titleCase(m[1].toLowerCase());
+      const key = m[1].toLowerCase();
+      if (MOCK[key] && !seen.has(real) && MOCK[key].toLowerCase() !== key) seen.set(real, MOCK[key]);
+    }
+    return [...seen];
+  }
+
+  function mockBadge(e) {
+    const el = document.createElement("div");
+    el.className = "safe-badge";
+    const swaps = swapsOf(e.original);
+    const detail = swaps.length
+      ? swaps.map(([r, m]) => `${esc(r)} → <em>${esc(m)}</em>`).join(", ")
+      : "Real apps swapped for demo apps";
+    el.innerHTML = `${icon("shield")}<b>Demo-safe mode</b><span>${detail}</span>`;
+    el.title = "Real app names in your request were swapped for look-alike demo apps on this phone. "
+      + "No real account, order or payment is touched.\n\nYou asked: " + String(e.original || "");
+    return el;
+  }
+
+  function recallRow(e) {
+    const apps = (e.apps || []).map(appName);
+    const where = apps.length ? ` for <b>${esc(joinAnd(apps))}</b>` : "";
+    const el = stepRow("brain", `Remembered what it learned before${where}`, "", "soft");
+    if (apps.length) {
+      fetch("/api/knowledge").then((r) => r.ok ? r.json() : null).then((k) => {
+        if (!k || !k.lessons) return;
+        let n = 0;
+        for (const [app, ls] of Object.entries(k.lessons)) if ((e.apps || []).some((a) => a.toLowerCase() === app.toLowerCase())) n += ls.length;
+        if (n) el.querySelector(".tx").innerHTML = `Remembered <b>${n} lesson${n === 1 ? "" : "s"}</b>${where}`;
+      }).catch(() => {});
+    }
+    return el;
+  }
+
+  function adviceHTML(text) {
+    text = String(text || "").trim();
+    const flat = plainText(text);
+    if (flat.length <= 220) return `<div class="md">${md(text)}</div>`;
+    return `<span class="a-short">${esc(trunc(flat, 220))}</span><div class="a-full md" hidden>${md(text)}</div>`
+      + `<button type="button" class="linkbtn a-more">Show more</button>`;
+  }
+
+  function helperRow(question) {
+    const el = stepRow("hand", `<b>Asked a second agent for help</b>${question && question !== "stuck" ? `<div class="h-q">“${esc(trunc(question, 140))}”</div>` : ""}<div class="h-advice wait">Thinking it over…</div>`, "", "soft helper");
+    el.dataset.helper = "1";
+    return el;
+  }
+
+  function fillHelper(e) {
+    let el = [...inner.querySelectorAll('[data-helper="1"]')].pop();
+    if (!el) { el = helperRow(""); add(el); }
+    el.dataset.helper = "0";
+    const box = el.querySelector(".h-advice");
+    box.classList.remove("wait");
+    box.innerHTML = adviceHTML(e.advice);
+  }
+
+  function rejectRow(e) {
+    const m = /^answer rejected:\s*(.+?)\s+not checked yet/i.exec(String(e.error || ""));
+    const what = m ? m[1].split(/\s*,\s*/).map(appName) : [];
+    const html = what.length ? `Checked: still need to look at <b>${esc(joinAnd(what))}</b>` : "Checked its answer: not finished yet";
+    return stepRow("listcheck", html, "", "check");
+  }
+
+  let reflectEl = null, reflectT = null;
+  function showReflecting() {
+    hideReflecting();
+    reflectEl = document.createElement("div");
+    reflectEl.className = "reflect";
+    reflectEl.innerHTML = "<i></i>Reflecting on this run…";
+    add(reflectEl);
+    reflectT = setTimeout(hideReflecting, 45000);
+  }
+  function hideReflecting() {
+    clearTimeout(reflectT);
+    const el = reflectEl;
+    reflectEl = null;
+    if (!el) return;
+    el.classList.add("gone");
+    setTimeout(() => el.remove(), 400);
+  }
+
+  function learnedCard(e) {
+    const lessons = (e.lessons || []).filter(Boolean);
+    const app = appName(e.app || "");
+    const parts = [];
+    if (lessons.length) parts.push(`${lessons.length} new lesson${lessons.length === 1 ? "" : "s"}`);
+    if (e.playbook) parts.push("1 playbook");
+    const el = document.createElement("article");
+    el.className = "learned";
+    el.innerHTML = `
+      <div class="l-head"><div class="l-badge">${icon("brain")}</div>
+        <div><h4>Tomer learned something</h4><div class="l-sub">${esc([app, parts.join(" + ")].filter(Boolean).join(" · "))}</div></div></div>
+      ${lessons.length ? `<ul class="l-list">${lessons.slice(0, 4).map((l, i) => `<li style="animation-delay:${0.25 + i * 0.12}s">${esc(trunc(l, 200))}</li>`).join("")}</ul>` : ""}
+      <div class="l-foot">${e.playbook ? `${icon("book")}<span>Saved a playbook for next time</span>` : `<span>Used on the next run in ${esc(app || "this app")}</span>`}
+        <button type="button" class="linkbtn k-open">All lessons</button></div>`;
+    return el;
+  }
+
+  // ---------- Lessons side sheet ----------
+  const ksheet = $("ksheet");
+  let kFocus = null;
+  function kRender(k) {
+    const apps = Object.entries(k.lessons || {});
+    const pbs = k.playbooks || [];
+    if (!apps.length && !pbs.length) return `<div class="k-empty">Nothing yet. Tomer writes lessons here after each run.</div>`;
+    const lessonsHTML = apps.map(([app, ls]) => `<div class="k-app"><h3>${esc(appName(app))}<small>${ls.length}</small></h3>
+      <ul>${ls.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`).join("");
+    const pbHTML = pbs.map((p) => `<details class="k-pb"><summary><div class="pb-app">${esc(appName(p.app || p.name))}${p.last_worked ? `<small>worked ${esc(p.last_worked)}</small>` : ""}</div>
+      <div class="pb-task">${esc(p.task)}</div></summary>${(p.steps || []).length ? `<ol>${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</details>`).join("");
+    return (apps.length ? `<div class="k-sec">Lessons by app</div>${lessonsHTML}` : "") + (pbs.length ? `<div class="k-sec">Playbooks</div>${pbHTML}` : "");
+  }
+  async function openLessons() {
+    if (S.pending) return;  // never cover the approval sheet
+    kFocus = document.activeElement;
+    $("kBody").innerHTML = `<div class="k-empty">Loading…</div>`;
+    ksheet.classList.add("open");
+    ksheet.setAttribute("aria-hidden", "false");
+    setTimeout(() => $("kClose").focus({ preventScroll: true }), 50);
+    try {
+      const r = await fetch("/api/knowledge", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      $("kBody").innerHTML = kRender(await r.json());
+    } catch (err) {
+      $("kBody").innerHTML = `<div class="k-empty">Couldn't load lessons (${esc(err.message)}).</div>`;
+    }
+  }
+  function closeLessons() {
+    if (!ksheet.classList.contains("open")) return;
+    ksheet.classList.remove("open");
+    ksheet.setAttribute("aria-hidden", "true");
+    if (kFocus && kFocus.focus) kFocus.focus({ preventScroll: true });
+  }
+  $("lessonsBtn").innerHTML = icon("brain") + "<span>Lessons</span>";
+  $("lessonsBtn").addEventListener("click", openLessons);
+  $("kClose").innerHTML = icon("x");
+  $("kClose").addEventListener("click", closeLessons);
+  $("kScrim").addEventListener("click", closeLessons);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && ksheet.classList.contains("open")) { ev.preventDefault(); closeLessons(); }
+  });
+
   function render(e, live) {
     switch (e.kind) {
+      case "mock": case "recall": {
+        if (e.kind === "recall" && !e.chars) break;
+        const el = e.kind === "mock" ? mockBadge(e) : recallRow(e);
+        if (S.inRun) add(el); else S.pre.push(el);  // both arrive just before "start", which resets the feed
+        break;
+      }
+      case "helper": {
+        const el = helperRow(e.question);
+        add(el);
+        markCurrent(el);
+        setCaption(null, "Asking a second agent for help");
+        break;
+      }
+      case "helper_advice": fillHelper(e); break;
+      case "learned": {
+        hideReflecting();
+        if ((e.lessons || []).length || e.playbook) add(learnedCard(e));
+        break;
+      }
       case "start": {
+        hideReflecting();
         resetFeed(false);
         S.runStart = e.ts; S.busy = true; S.pending = null; S.screenSinceAction = true;
         const q = quickFor(e.task);
@@ -748,10 +1112,14 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         b.title = String(e.task || "");
         b.innerHTML = q ? `<div class="t-title">${esc(q.title)}</div><div class="t-body">${esc(e.task)}</div>` : `<div class="t-title${long ? " long" : ""}">${esc(e.task)}</div>`;
         add(b);
+        const pre = S.pre;
+        S.pre = []; S.inRun = true;
+        pre.filter((x) => x.classList.contains("safe-badge")).forEach(add);
         const m2 = document.createElement("div");
         m2.className = "meta-line";
         m2.textContent = "Tomer";
         add(m2);
+        pre.filter((x) => !x.classList.contains("safe-badge")).forEach(add);
         setCaption(null, "Reading the screen");
         break;
       }
@@ -775,6 +1143,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         add(el);
         markCurrent(el);
         S.pending = e;
+        closeLessons();
         setCaption(null, splitSummary(e.summary).caption);
         openSheet(e.summary, live);
         break;
@@ -794,18 +1163,22 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         break;
       }
       case "error": {
-        add(stepRow("alert", esc(trunc(e.error, 220)), "", "err"));
+        const msg = String(e.error || "");
+        if (/^answer rejected:/i.test(msg)) { add(rejectRow(e)); break; }
+        if (/^reflection failed/i.test(msg)) { hideReflecting(); break; }
+        add(stepRow("alert", esc(trunc(msg, 220)), "", "err"));
         break;
       }
       case "done": {
-        S.busy = false; S.pending = null;
+        S.busy = false; S.pending = null; S.inRun = false;
         closeSheet();
         markCurrent(null);
         add(receipt(e));
+        if (live && (e.steps ?? stepCount) > 0 && !/^(Stopped by user|Failed:)/.test(String(e.answer || ""))) showReflecting();
         setCaption(null, null);
         clearTaps();
         if (live) {
-          const a = String(e.answer || "");
+          const a = plainText(e.answer).trim();
           const first = (a.match(/^[^.!?]*[.!?]/) || [a])[0];
           speak(trunc("Done. " + first, 220));
         }
@@ -1172,7 +1545,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   let lastFocus = null;
   function openSheet(summary, live) {
     const sp = splitSummary(summary);
-    $("sheetSummary").textContent = sp.head || "Tomer is about to take an irreversible step.";
+    $("sheetSummary").innerHTML = sp.head ? mdInline(esc(unslash(sp.head).replace(/\s*\n+\s*/g, " "))) : "Tomer is about to take an irreversible step.";
     $("sheetStatus").textContent = sp.how ? `Paused before Tomer ${sp.how}. Nothing is sent until you approve.` : "Paused. Nothing is sent until you approve.";
     sheet.classList.add("open");
     sheet.setAttribute("aria-hidden", "false");
@@ -1290,7 +1663,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     }
     S.driver = s.driver || "";
     if ((s.stream_url || "") !== S.streamUrl) { S.streamUrl = s.stream_url || ""; startStream(); }
-    S.events = []; S.keys = new Set(); S.pending = null; S.runStart = null;
+    S.events = []; S.keys = new Set(); S.pending = null; S.runStart = null; S.pre = []; S.inRun = false;
     closeSheet();
     const hist = s.history || [];
     resetFeed(!hist.length);
@@ -1364,6 +1737,14 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   });
 
   inner.addEventListener("click", (ev) => {
+    if (ev.target.closest(".k-open")) { openLessons(); return; }
+    const more = ev.target.closest(".a-more");
+    if (more) {
+      const box = more.parentElement, full = box.querySelector(".a-full"), open = full.hidden;
+      full.hidden = !open; box.querySelector(".a-short").hidden = open;
+      more.textContent = open ? "Show less" : "Show more";
+      return;
+    }
     const b = ev.target.closest(".q-row");
     if (b) run(QUICK[+b.dataset.i].task);
   });

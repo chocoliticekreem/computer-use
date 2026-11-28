@@ -112,3 +112,17 @@ def test_manual_input_refused_while_agent_runs(client, driver, script):
         time.sleep(0.02)
     assert client.post("/api/tap", json={"fx": 0.5, "fy": 0.5}).status_code == 200
     assert driver.log == [("tap", 0.5, 0.5)]
+
+
+def test_knowledge_endpoint_lists_lessons_and_playbooks(client):
+    import tomer.memory as memory
+
+    assert client.get("/api/knowledge").json() == {"lessons": {}, "playbooks": []}
+    memory.add_lessons("eat me", ["Scroll down to find 'Get help'.", "Tick each missing item."])
+    memory.save_playbook("Open Eat Me and report a missing drink", "eat me", "1. Open Eat Me\n2. Tap Orders")
+    data = client.get("/api/knowledge").json()
+    assert data["lessons"] == {"eat me": ["Scroll down to find 'Get help'.", "Tick each missing item."]}
+    [pb] = data["playbooks"]
+    assert pb["app"] == "eat me"
+    assert pb["task"] == "Open Eat Me and report a missing drink"
+    assert pb["steps"] == ["1. Open Eat Me", "2. Tap Orders"]

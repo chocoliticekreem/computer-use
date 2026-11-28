@@ -428,6 +428,23 @@ struct TableEntry: View {
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(focused ? brand.primary : Color.gray.opacity(0.3), lineWidth: 2))
                     .onChange(of: table) { table = String(table.filter(\.isNumber).prefix(3)) }
+                Text("Or tap your table:").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                    ForEach(1...8, id: \.self) { n in
+                        Button {
+                            table = String(n)
+                            focused = false
+                        } label: {
+                            Text("Table \(n)")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .background(table == String(n) ? brand.primary : Color.white, in: RoundedRectangle(cornerRadius: 12))
+                                .foregroundStyle(table == String(n) ? Color.white : Color.primary)
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.gray.opacity(0.25)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
                 Text("You'll find it on a little sign on your table. Any number works in this demo.")
                     .font(.footnote).foregroundStyle(.secondary)
                 PrimaryButton("Start order", disabled: table.isEmpty) {

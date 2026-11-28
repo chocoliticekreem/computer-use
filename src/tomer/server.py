@@ -172,6 +172,35 @@ def build_app(driver_spec: str) -> FastAPI:
         return {"busy": hub.busy, "driver": driver.name, "history": hub.history[-200:], "screen": hub.last_screen,
                 "stream_url": stream}
 
+    @app.get("/api/knowledge")
+    def knowledge() -> dict:
+        """Read-only view of what Tomer has learned: lessons per app and saved playbooks."""
+        import re
+
+        from tomer import memory
+
+        root = memory.KNOWLEDGE
+        lessons: dict[str, list[str]] = {}
+        for p in sorted((root / "lessons").glob("*.md")):
+            head = re.search(r"^# Lessons: (.+)$", p.read_text(errors="replace"), re.M)
+            name = head.group(1).strip() if head else p.stem.replace("-", " ")
+            items = memory.read_lessons(p.stem.replace("-", " "))
+            if items:
+                lessons[name] = items
+        playbooks = []
+        for p in sorted((root / "playbooks").glob("*.md")):
+            text = p.read_text(errors="replace")
+            task = re.search(r"^Task: (.+)$", text, re.M)
+            app_m = re.search(r"^# Playbook: (.+)$", text, re.M)
+            when = re.search(r"^Last worked: (.+)$", text, re.M)
+            steps = [ln.strip() for ln in text.splitlines() if re.match(r"\s*\d+[.)]\s", ln)]
+            playbooks.append({
+                "name": p.stem, "app": app_m.group(1).strip() if app_m else "",
+                "task": task.group(1).strip() if task else p.stem.replace("-", " "),
+                "last_worked": when.group(1).strip() if when else "", "steps": steps[:20],
+            })
+        return {"lessons": lessons, "playbooks": playbooks}
+
     @app.post("/api/screen")
     def screen() -> dict:
         try:
