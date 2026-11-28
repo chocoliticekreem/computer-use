@@ -261,6 +261,8 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 .step:not(:last-of-type)::before { content: ""; position: absolute; left: 17px; top: 41px; bottom: -7px; width: 1px; background: var(--line-2); }
 .step.current .ic { background: var(--sunken); border-color: var(--line-2); color: var(--ink); }
 .step.current .tx { color: var(--ink); }
+.step.voice-line .tx { color: var(--ink); }
+.step.voice-line .ic { color: var(--accent); }
 .step.err .ic { color: var(--danger); border-color: rgba(180,50,31,.3); }
 .step.err .tx { color: var(--danger); }
 .step.gate .ic { background: var(--sunken); color: var(--ink); }
@@ -347,13 +349,29 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 .iconbtn { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s; position: relative; }
 .iconbtn:hover { background: var(--sunken); color: var(--ink); }
 .iconbtn:active { background: var(--line); }
-.iconbtn.rec { color: #fff; background: var(--danger); }
+.iconbtn.rec { color: #fff; background: var(--danger); animation: recpulse 1.2s ease-in-out infinite; }
+.iconbtn.busy { opacity: .6; cursor: progress; }
+@keyframes recpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 55%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--danger) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .iconbtn.rec { animation: none; } }
 .send { background: var(--accent); color: #fff; }
 .send:hover { background: var(--accent-hover); color: #fff; }
 .send:active { transform: scale(.96); }
 .send:disabled { background: var(--sunken); color: var(--faint); cursor: not-allowed; transform: none; }
 .send svg { stroke-width: 2.4; }
 .hint { margin-top: 10px; color: var(--faint); font-size: 14px; }
+.hint-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hint-row .hint { min-width: 0; }
+.talk { margin-top: 10px; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.talk:hover { background: var(--sunken); }
+.talk .tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.talk[data-s="connecting"] .tdot { background: var(--muted); animation: recpulse 1s infinite; }
+.talk[data-s="listening"], .talk[data-s="speaking"], .talk[data-s="working"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.talk[data-s="listening"] .tdot { background: #3DDC84; animation: talkpulse 1.4s ease-in-out infinite; }
+.talk[data-s="speaking"] .tdot { background: #7AA2FF; animation: talkpulse .7s ease-in-out infinite; }
+.talk[data-s="working"] .tdot { background: #F5B942; }
+@keyframes talkpulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .talk .tdot { animation: none !important; } }
 
 /* Approval sheet */
 .sheet {
@@ -560,7 +578,10 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
             <button type="button" class="iconbtn" id="micBtn" title="Dictate (English, UK)" aria-label="Dictate"></button>
             <button type="submit" class="iconbtn send" id="sendBtn" title="Run" aria-label="Run"></button>
           </form>
-          <div class="hint" id="hintLeft">Enter to run. Nothing is sent or paid without your OK.</div>
+          <div class="hint-row">
+            <div class="hint" id="hintLeft">Enter to run. Nothing is sent or paid without your OK.</div>
+            <button type="button" class="talk" id="talkBtn" data-s="off" aria-pressed="false" title="Hands-free conversation with Tomer (ElevenLabs voice agent)"><span class="tdot"></span><span id="talkText">Talk to Tomer</span></button>
+          </div>
         </div>
       </div>
 
@@ -719,16 +740,84 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
   if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.addEventListener("voiceschanged", pickVoice); }
 
-  function speak(text) {
-    if (!S.speakOn || !text || !("speechSynthesis" in window)) return;
-    text = plainText(text).replace(/\s*\n+\s*/g, ". ").replace(/\.\s*\./g, ".");
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-GB";
-    if (gbVoice) u.voice = gbVoice;
-    u.rate = 1.02;
-    speechSynthesis.speak(u);
+  // ElevenLabs first (POST /api/tts, key stays on the server); browser speech only if that fails.
+  // speak(text) interrupts whatever is playing; speak(text, { queue: true }) waits its turn. Never overlaps.
+  const VOICE = { audio: null, gen: 0, chain: Promise.resolve(), n: 0, lastAt: 0 };
+  function stopSpeech() {
+    VOICE.gen++;
+    VOICE.n = 0;
+    VOICE.chain = Promise.resolve();
+    if (VOICE.audio) { const a = VOICE.audio; VOICE.audio = null; a.pause(); }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
   }
+  function speakBrowser(text) {
+    return new Promise((res) => {
+      if (!("speechSynthesis" in window)) return res();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-GB";
+      if (gbVoice) u.voice = gbVoice;
+      u.rate = 1.02;
+      u.onend = u.onerror = () => res();
+      speechSynthesis.speak(u);
+    });
+  }
+  async function fetchTts(text) {
+    const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (!r.ok) throw new Error("tts " + r.status);
+    return URL.createObjectURL(await r.blob());
+  }
+  function playClip(clip, text, gen) {
+    return clip.then((url) => new Promise((res) => {
+      if (gen !== VOICE.gen) { URL.revokeObjectURL(url); return res(); }
+      const a = new Audio(url);
+      VOICE.audio = a;
+      const end = () => { URL.revokeObjectURL(url); if (VOICE.audio === a) VOICE.audio = null; res(); };
+      a.onended = a.onerror = a.onpause = end;
+      a.play().catch(() => { end(); if (gen === VOICE.gen) speakBrowser(text); });
+    }), () => (gen === VOICE.gen ? speakBrowser(text) : null));
+  }
+  function speak(text, opts = {}) {
+    if (!S.speakOn || !text || VA.active) return;  // during a voice-agent call the agent does the talking
+    text = plainText(text).replace(/\s*\n+\s*/g, ". ").replace(/\.\s*\./g, ".").slice(0, 1200);
+    if (!opts.queue) stopSpeech();
+    const gen = VOICE.gen;
+    VOICE.n++;
+    VOICE.lastAt = Date.now();
+    const clip = fetchTts(text);  // fetch now, even if queued, so it's ready when its turn comes
+    clip.catch(() => {});
+    VOICE.chain = VOICE.chain.then(() => (gen === VOICE.gen ? playClip(clip, text, gen) : null)).catch(() => {})
+      .then(() => { if (gen === VOICE.gen) VOICE.n = Math.max(0, VOICE.n - 1); });
+  }
+  // Light, stage-safe British banter for the spoken lines.
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const LINES = {
+    start: ["Leave it with me, darling:", "On it, babe:", "Ooh, I like this one:", "Consider it done, love:"],
+    open: (n) => pick([`Popping into ${n}.`, `Right, ${n} it is.`, `Opening ${n} for you.`, `Let's have a little look in ${n}.`]),
+    noteTease: [" Not bad at all.", " I do like a bargain.", "", "", " Hmm, interesting."],
+    approve: (h) => pick([`Just need your OK, babe: ${h}. Say yes and it's done.`, `Say yes and I'll sort it for you, darling: ${h}.`, `Your call, love: ${h}. Shall I?`]),
+    done: ["All sorted, darling.", "There you go, babe.", "Done and dusted.", "Found it, love."],
+  };
+  // Running commentary: queued behind current speech, but dropped if a line is already waiting (never piles up).
+  function narrate(text) {
+    if (VOICE.n >= 2) return;
+    speak(text, { queue: true });
+  }
+  const shortTask = (t) => {
+    t = plainText(t).replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
+    if (t.length > 110) t = t.slice(0, 110).replace(/\s+\S*$/, "") + "…";
+    return t.charAt(0).toLowerCase() + t.slice(1);
+  };
+  // "Munch Box basket: subtotal £5.49, … total £14.81" -> "Noted Munch Box at £14.81."
+  function noteLine(content) {
+    const c = plainText(content || "");
+    const who = (c.split(/[:\n]/)[0] || "").replace(/\b(basket|order|checkout|summary|prices?|totals?)\b/gi, "").replace(/\s+/g, " ").trim();
+    const tots = [...c.matchAll(/\btotal\b[^£$€\d]{0,20}([£$€]\s?\d[\d,]*(?:\.\d{2})?)/gi)];
+    const tot = tots.pop() || c.match(/([£$€]\s?\d[\d,]*(?:\.\d{2})?)(?![\s\S]*[£$€]\d)/);
+    if (who && who.length <= 40 && tot) return `Noted ${who} at ${tot[1].replace(/\s/g, "")}.`;
+    if (tot) return `Noted ${tot[1].replace(/\s/g, "")}.`;
+    return null;
+  }
+  const VA = { active: false };  // ElevenLabs voice agent session state (filled in below)
 
   // ---------- Plain-English actions ----------
   function describe(tool, a) {
@@ -1120,6 +1209,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
           add(hr);
         }
         S.runStart = e.ts; S.busy = true; S.pending = null; S.screenSinceAction = true;
+        if (live && e.task) speak(pick(LINES.start) + " " + shortTask(e.task) + ".");
         const q = quickFor(e.task);
         const meta = document.createElement("div");
         meta.className = "meta-line";
@@ -1154,6 +1244,8 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         S.screenSinceAction = false;
         setCaption(e.step, d.text);
         if (live) phoneEffect(e);
+        if (live && e.tool === "open_app" && e.args && e.args.name) narrate(LINES.open(e.args.name));
+        if (live && e.tool === "note") { const n = noteLine(e.args && e.args.content); if (n) narrate(n + pick(LINES.noteTease)); }
         break;
       }
       case "approval": {
@@ -1198,8 +1290,8 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         clearTaps();
         if (live) {
           const a = plainText(e.answer).trim();
-          const first = (a.match(/^[^.!?]*[.!?]/) || [a])[0];
-          speak(trunc("Done. " + first, 220));
+          const two = (a.replace(/\s*\n+\s*/g, ". ").match(/^(?:[^.!?]*[.!?]+\s*){1,2}/) || [a])[0].trim();
+          speak(trunc(/^(Stopped|Failed)/.test(a) ? a : pick(LINES.done) + " " + two, 300));
         }
         break;
       }
@@ -1574,14 +1666,14 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     sheet.setAttribute("aria-hidden", "false");
     lastFocus = document.activeElement;
     setTimeout(() => $("approveBtn").focus({ preventScroll: true }), 50);
-    if (live) speak("Tomer needs your OK. " + sp.head);
+    if (live) speak(LINES.approve(String(sp.head || "this next step").replace(/[.!?\s]+$/, "")));
     chrome();
   }
   function closeSheet() {
     if (!sheet.classList.contains("open")) return;
     sheet.classList.remove("open");
     sheet.setAttribute("aria-hidden", "true");
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    stopSpeech();
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     chrome();
   }
@@ -1741,7 +1833,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     if (!task) return;
     if (S.busy) { toast("Tomer is already working on a task"); return; }
     stopListening();
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    stopSpeech();
     try {
       await api("/api/run", { task });
       input.value = ""; autosize();
@@ -1790,20 +1882,99 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
   $("voiceBtn").addEventListener("click", () => {
     S.speakOn = !S.speakOn;
-    if (!S.speakOn && "speechSynthesis" in window) speechSynthesis.cancel();
+    if (!S.speakOn) stopSpeech();
     paintVoice();
   });
   paintVoice();
 
-  // ---------- Dictation ----------
+  // ---------- Dictation: ElevenLabs Scribe (record -> /api/stt -> run). Web Speech only as fallback ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const micBtn = $("micBtn");
   micBtn.innerHTML = icon("mic");
   $("sendBtn").innerHTML = icon("send");
   $("approveIc").innerHTML = icon("check");
+  const HINT = $("hintLeft").textContent;
+  const setHint = (t) => { $("hintLeft").textContent = t || HINT; };
+  const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   let rec = null, listening = false;
-  function stopListening() { if (rec && listening) rec.stop(); }
-  if (!SR) micBtn.style.display = "none";
+  const MIC = { mr: null, stream: null, chunks: [], send: true, at: 0, timer: null, busy: false };
+  function stopListening() {
+    if (rec && listening) rec.stop();
+    if (MIC.mr && MIC.mr.state === "recording") { MIC.send = false; MIC.mr.stop(); }
+  }
+  async function startRecording() {
+    if (MIC.busy || (MIC.mr && MIC.mr.state === "recording")) return;
+    if (VA.active) { toast("End the Talk to Tomer call first"); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (err) { toast("Mic blocked: allow microphone access for this page"); return; }
+    stopSpeech();
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    Object.assign(MIC, { mr, stream, chunks: [], send: true, at: Date.now() });
+    mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) MIC.chunks.push(ev.data); };
+    mr.onstop = () => {
+      clearTimeout(MIC.timer);
+      stream.getTracks().forEach((t) => t.stop());
+      micBtn.classList.remove("rec");
+      setHint();
+      const type = mr.mimeType || mime || "audio/webm";
+      const blob = new Blob(MIC.chunks, { type });
+      if (MIC.send) transcribe(blob, type);
+    };
+    mr.start(250);
+    micBtn.classList.add("rec");
+    micBtn.setAttribute("aria-pressed", "true");
+    setHint("● Recording — click the mic again (or let go) to send. Esc cancels.");
+    MIC.timer = setTimeout(() => stopRecording(true), 30000);
+  }
+  function stopRecording(send) {
+    if (!MIC.mr || MIC.mr.state !== "recording") return;
+    MIC.send = send;
+    micBtn.setAttribute("aria-pressed", "false");
+    MIC.mr.stop();
+  }
+  async function transcribe(blob, type) {
+    if (blob.size < 1200 || Date.now() - MIC.at < 400) { toast("Didn't catch that — hold the mic a bit longer"); return; }
+    MIC.busy = true;
+    micBtn.classList.add("busy");
+    setHint("Transcribing with ElevenLabs…");
+    try {
+      const fd = new FormData();
+      const ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+      fd.append("audio", blob, "speech." + ext);
+      const r = await fetch("/api/stt", { method: "POST", body: fd });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const text = String((await r.json()).text || "").trim();
+      if (!text) { toast("Didn't catch any words"); return; }
+      input.value = text; autosize();
+      run(text);
+    } catch (err) {
+      toast("Couldn't transcribe: " + trunc(err.message, 60));
+    } finally {
+      MIC.busy = false;
+      micBtn.classList.remove("busy");
+      setHint();
+    }
+  }
+  if (canRecord) {
+    micBtn.title = "Speak to Tomer (ElevenLabs) — click to start/stop, or hold to talk";
+    let downAt = 0, startedByDown = false;
+    micBtn.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      downAt = Date.now();
+      startedByDown = !(MIC.mr && MIC.mr.state === "recording");
+      if (startedByDown) startRecording();
+    });
+    micBtn.addEventListener("pointerup", () => {
+      const held = Date.now() - downAt;
+      if (!startedByDown) stopRecording(true);       // second click: send
+      else if (held > 450) stopRecording(true);      // hold-to-talk: release sends
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && MIC.mr && MIC.mr.state === "recording") { ev.stopPropagation(); stopRecording(false); toast("Recording cancelled"); }
+    }, true);
+  } else if (!SR) micBtn.style.display = "none";
   else {
     micBtn.addEventListener("click", () => {
       if (listening) { rec.stop(); return; }
@@ -1824,6 +1995,137 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       catch (err) { toast("Mic unavailable"); }
     });
   }
+
+  // ---------- Talk to Tomer: ElevenLabs Conversational AI agent with client tools ----------
+  // The agent hears the user and calls run_task / check_task / approve here; we drive Tomer over the same HTTP API.
+  const EL_SDK = "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.36.1/+esm";
+  const talkBtn = $("talkBtn");
+  const TALK_LABEL = { off: "Talk to Tomer", connecting: "Connecting…", listening: "Listening — tap to end", speaking: "Tomer speaking — tap to end", working: "Tomer working — tap to end" };
+  function paintTalk(st) {
+    VA.state = st;
+    talkBtn.dataset.s = st;
+    talkBtn.setAttribute("aria-pressed", String(st !== "off"));
+    $("talkText").textContent = TALK_LABEL[st] || TALK_LABEL.off;
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function getState() { const r = await fetch("/api/state"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
+  // Wait for the run that started at/after `since` (server seconds) to finish or ask for approval.
+  // Returns early with "STILL WORKING: …" when there's a new key step (app opened, price noted) for the agent to narrate.
+  async function waitTask(since, ms = 90000) {
+    const t0 = Date.now(), end = t0 + ms;
+    let last = "";
+    VA.told = VA.told || new Set();
+    while (Date.now() < end) {
+      let st;
+      try { st = await getState(); } catch (err) { await sleep(1000); continue; }
+      let h = st.history.filter((e) => e.ts >= since);
+      const si = h.map((e) => e.kind).lastIndexOf("start");
+      if (si > 0) h = h.slice(si);  // only the latest run counts
+      const done = h.filter((e) => e.kind === "done").pop();
+      if (done) return "DONE: " + trunc(plainText(done.answer).trim() || "Finished.", 1500);
+      let gate = -1, res = -1;
+      h.forEach((e, i) => { if (e.kind === "approval") gate = i; if (e.kind === "approval_result") res = i; });
+      if (st.busy && gate > res) return "APPROVAL NEEDED: Tomer wants to " + trunc(plainText(h[gate].summary), 400) + ". Ask the user to say yes or no, then call approve.";
+      const act = h.filter((e) => e.kind === "action").pop();
+      if (act) last = describe(act.tool, act.args).text;
+      const fresh = h.filter((e) => e.kind === "action" && !VA.told.has(e.ts) && (e.tool === "open_app" || e.tool === "note"));
+      if (fresh.length && st.busy && Date.now() - t0 > 2500) {
+        fresh.forEach((e) => VA.told.add(e.ts));
+        const said = fresh.slice(-2).map((e) => e.tool === "note" ? (noteLine(e.args && e.args.content) || "noted the details") : "opened " + (e.args && e.args.name)).join("; then ");
+        return "STILL WORKING: Tomer just " + said + ". Narrate that in a few cheeky words, then call check_task.";
+      }
+      if (!st.busy && !h.some((e) => e.kind === "start")) return "ERROR: no task is running.";
+      await sleep(900);
+    }
+    return "STILL WORKING" + (last ? ": latest step was " + last : "") + ". Give a short update, then call check_task.";
+  }
+  VA.tools = {
+    run_task: async ({ task } = {}) => {
+      task = String(task || "").trim();
+      if (!task) return "ERROR: empty task.";
+      const since = Date.now() / 1000 - 1;
+      paintTalk("working");
+      voiceLine("tomer", "Asking Tomer: " + task);
+      const post = () => api("/api/run", { task });
+      try { await post(); }
+      catch (err) {
+        if (err.status !== 409) return "ERROR: couldn't start the task (" + err.message + ").";
+        const until = Date.now() + 45000;  // previous run may still be wrapping up (reflection after done)
+        let started = false;
+        while (Date.now() < until && !started) {
+          await sleep(1000);
+          try { if (!(await getState()).busy) { await post(); started = true; } } catch (e2) { if (e2.status !== 409) return "ERROR: couldn't start the task."; }
+        }
+        if (!started) return "BUSY: Tomer is still finishing another task. Call check_task to wait for it.";
+      }
+      VA.since = since;
+      return waitTask(since);
+    },
+    check_task: async () => { paintTalk("working"); return waitTask(VA.since || Date.now() / 1000 - 600); },
+    approve: async ({ approved } = {}) => {
+      const yes = approved === true || approved === "true";
+      try { S.pending = null; closeSheet(); await api("/api/decision", { approved: yes }); }
+      catch (err) { return "ERROR: couldn't send the decision."; }
+      if (!yes) return "Declined. Tomer won't do it; it will wrap up. " + (await waitTask(VA.since || Date.now() / 1000 - 600, 30000));
+      paintTalk("working");
+      return waitTask(VA.since || Date.now() / 1000 - 600);
+    },
+  };
+  function voiceLine(who, text) {
+    text = String(text || "").trim();
+    if (!text || text === "...") return;
+    const html = who === "user" ? `<q>${esc(trunc(text, 300))}</q>` : esc(trunc(text, 400));
+    add(stepRow(who === "user" ? "mic" : "voice", html, who === "user" ? "You said" : "Tomer", "voice-line"));
+    if (typeof inner.parentElement.scrollTo === "function") inner.parentElement.scrollTo({ top: inner.parentElement.scrollHeight, behavior: "smooth" });
+  }
+  async function startTalk(opts = {}) {
+    if (MIC.mr && MIC.mr.state === "recording") stopRecording(false);
+    stopSpeech();
+    paintTalk("connecting");
+    VA.active = true;
+    VA.greeted = false;
+    try {
+      const [{ Conversation }, sess] = await Promise.all([
+        import(EL_SDK),
+        fetch("/api/voice-session").then((r) => (r.ok ? r.json() : r.json().then((j) => { throw new Error(j.detail || "HTTP " + r.status); }))),
+      ]);
+      if (!VA.active) return;
+      VA.conv = await Conversation.startSession({
+        signedUrl: sess.signed_url,
+        connectionType: "websocket",
+        ...(opts.textOnly ? { textOnly: true } : {}),
+        clientTools: VA.tools,
+        onConnect: () => paintTalk("listening"),
+        onDisconnect: (d) => {
+          const why = d && d.reason;
+          if (why && why !== "user") toast("Talk to Tomer ended: " + trunc(why === "error" ? (d.message || "connection error") : why, 80));
+          console.info("[talk] disconnect", d);
+          VA.conv = null; VA.active = false; paintTalk("off");
+        },
+        onError: (msg, ctx) => { console.warn("[talk] error", msg, ctx); toast("Voice agent: " + trunc(String(msg && msg.message || msg), 80)); },
+        onMessage: ({ source, message }) => {
+          console.info("[talk]", source, message);
+          if (source !== "user" && !VA.greeted) { VA.greeted = true; return; }  // greeting is heard, not logged
+          voiceLine(source === "user" ? "user" : "tomer", message);
+        },
+        onModeChange: ({ mode }) => { if (VA.active) paintTalk(mode === "speaking" ? "speaking" : (VA.state === "working" && S.busy ? "working" : "listening")); },
+      });
+      if (!VA.active) { VA.conv.endSession(); VA.conv = null; }
+    } catch (err) {
+      VA.active = false; VA.conv = null; paintTalk("off");
+      toast("Couldn't start Talk to Tomer: " + trunc(err.message || String(err), 80));
+    }
+  }
+  async function endTalk() {
+    VA.active = false;
+    const c = VA.conv; VA.conv = null;
+    paintTalk("off");
+    if (c) { try { await c.endSession(); } catch (err) {} }
+  }
+  talkBtn.addEventListener("click", () => (VA.active ? endTalk() : startTalk()));
+  // Console hook for demos/tests without a mic: tomerTalk.start({ textOnly: true }); tomerTalk.say("...")
+  window.tomerTalk = { start: startTalk, end: endTalk, say: (t) => VA.conv && VA.conv.sendUserMessage(String(t)), state: () => VA.state };
+  paintTalk("off");
 
   // ---------- Boot ----------
   resetFeed(true);

@@ -21,7 +21,10 @@ from tomer.agent import Run
 WEB = Path(__file__).parent / "web"
 ENV = Path(__file__).resolve().parents[2] / ".env"
 ELEVEN = "https://api.elevenlabs.io/v1"
-DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # George: warm British narrator
+DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # George: warm British narrator (ELEVENLABS_VOICE_ID overrides)
+TTS_MODEL = "eleven_turbo_v2_5"  # ~0.3s and honours style; ELEVENLABS_TTS_MODEL overrides
+# Slower, breathier, more characterful delivery.
+VOICE_SETTINGS = {"stability": 0.3, "similarity_boost": 0.8, "style": 0.65, "use_speaker_boost": True, "speed": 0.92}
 
 
 def _cfg(key: str) -> str | None:
@@ -355,17 +358,18 @@ def build_app(driver_spec: str) -> FastAPI:
 
     @app.post("/api/tts")
     def tts(body: TtsIn) -> Response:
-        """ElevenLabs text-to-speech (Flash v2.5, British voice); identical phrases are served from memory."""
+        """ElevenLabs text-to-speech (Turbo v2.5, British voice); identical phrases are served from memory."""
         text = body.text.strip()
         if not text:
             raise HTTPException(422, "empty text")
         voice = _cfg("ELEVENLABS_VOICE_ID") or DEFAULT_VOICE
+        model = _cfg("ELEVENLABS_TTS_MODEL") or TTS_MODEL
         hit = _tts_cache.get((voice, text))
         if hit is None:
             try:
                 r = httpx.post(f"{ELEVEN}/text-to-speech/{voice}", params={"output_format": "mp3_44100_128"},
                                headers={"xi-api-key": _eleven_key(), "Accept": "audio/mpeg"}, timeout=20,
-                               json={"text": text, "model_id": "eleven_flash_v2_5"})
+                               json={"text": text, "model_id": model, "voice_settings": VOICE_SETTINGS})
             except httpx.HTTPError as e:
                 raise HTTPException(502, f"ElevenLabs TTS unreachable: {type(e).__name__}") from e
             if r.status_code != 200:

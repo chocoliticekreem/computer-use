@@ -176,6 +176,7 @@ def eleven(monkeypatch):
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
     monkeypatch.delenv("ELEVENLABS_VOICE_ID", raising=False)
     monkeypatch.setattr(server, "_tts_cache", {})
+    monkeypatch.setattr(server, "ENV", server.Path("/nonexistent/.env"))  # ignore the real repo .env
 
     def post(url, **kw):
         calls.append((url, kw))
@@ -195,7 +196,9 @@ def test_tts_calls_elevenlabs_and_caches(client, eleven):
     url, kw = eleven[0]
     assert url.endswith("/text-to-speech/JBFqnCBsd6RMkjVDRZzb")
     assert kw["params"]["output_format"] == "mp3_44100_128"
-    assert kw["json"] == {"text": "Tomer needs your OK.", "model_id": "eleven_flash_v2_5"}
+    assert kw["json"]["text"] == "Tomer needs your OK."
+    assert kw["json"]["model_id"] == "eleven_turbo_v2_5"
+    assert kw["json"]["voice_settings"]["speed"] == 0.92
     assert kw["headers"]["xi-api-key"] == "test-key"
     assert client.post("/api/tts", json={"text": "Tomer needs your OK."}).content == b"ID3fake-mp3"
     assert len(eleven) == 1  # second identical phrase served from the cache
