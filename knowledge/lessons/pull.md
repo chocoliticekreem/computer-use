@@ -14,3 +14,8 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - Promo discounts (e.g., '20% off') are shown as a green tag on the ride card; the discounted price appears with the original price struck through.
 - The 'Request Pull' button at the bottom of the ride selection screen confirms the cheapest ride option
 - The 'Confirm pickup' button finalizes the ride request after selecting the pickup location
+- The 'Choose a ride' screen displays ride options with 'Fastest' label for standard ride
+- Promotional discounts appear as green badges next to ride type
+- The message input field is the grey 'Send a message...' bar at the bottom of the chat screen; tap it before typing
+- The send button is the pink circular arrow icon to the right of the message input field; tap it to send the message
+- The back arrow in the top-left corner returns to the main chat list

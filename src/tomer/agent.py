@@ -41,7 +41,7 @@ MOCK_APPS = {
     "ebay": "FondleBay", "vinted": "Strippd", "evri": "Big Package", "joybuy": "Lingbuy", "bolt": "Bonk",
     "amazon": "Amazin", "tesco": "Tease-co", "popeyes": "Pop Thighs",
     "jd wetherspoon": "WetHerSpoons", "wetherspoons": "WetHerSpoons", "wetherspoon": "WetHerSpoons", "spoons": "WetHerSpoons",
-    "greene king": "Greene Kink", "lyft": "Pull",
+    "greene king": "Greene Kink", "lyft": "Pull", "blablacar": "Pull",
 }
 _MOCK_RE = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(MOCK_APPS, key=len, reverse=True)) + r")('s)?\b", re.I)
 
