@@ -12,3 +12,7 @@ Learned by Tomer from its own runs. Newest last. Edit freely.
 - The 'Account' tab in the bottom navigation bar leads to user-specific sections like order history.
 - Order status is displayed in a colored banner at the top of the 'Order details' screen.
 - The 'Latest update' section provides the most recent tracking information below the status banner.
+- Order status and estimated delivery date are displayed together in the red banner at the top of the Order details page.
+- The "Account" tab in the bottom navigation bar is the entry point to view order history.
+- Avoid tapping the red "Track package" button on the order details screen when in read-only mode, as it navigates to carrier tracking.
+- The back button in the top left corner of the Order details page returns to the orders list without affecting the order.

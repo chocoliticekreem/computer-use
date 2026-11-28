@@ -2096,7 +2096,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         connectionType: "websocket",
         ...(opts.textOnly ? { textOnly: true } : {}),
         clientTools: VA.tools,
-        onConnect: () => { paintTalk("listening"); showMicToggle(true); setTimeout(() => setMicLive(false), 0); },
+        onConnect: () => { paintTalk("listening"); showMicToggle(true); setTimeout(() => setMicLive(true), 0); },
         onDisconnect: (d) => {
           const why = d && d.reason;
           if (why && why !== "user") toast("Talk to Tomer ended: " + trunc(why === "error" ? (d.message || "connection error") : why, 80));
@@ -2112,7 +2112,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
         onModeChange: ({ mode }) => { if (VA.active) paintTalk(mode === "speaking" ? "speaking" : (VA.state === "working" && S.busy ? "working" : "listening")); },
       });
       if (!VA.active) { VA.conv.endSession(); VA.conv = null; }
-      else setMicLive(false);  // start muted: press Start talking (or Space) to speak
+      else setMicLive(true);  // mic live from the start; Mute (or Space) when the room is loud
     } catch (err) {
       VA.active = false; VA.conv = null; paintTalk("off");
       toast("Couldn't start Talk to Tomer: " + trunc(err.message || String(err), 80));
@@ -2132,9 +2132,9 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     VA.micLive = !!live;
     try { if (VA.conv && VA.conv.setMicMuted) VA.conv.setMicMuted(!VA.micLive); } catch (err) { console.warn("[talk] mute", err); }
     micToggle.dataset.m = VA.micLive ? "live" : "muted";
-    $("micToggleText").textContent = VA.micLive ? "Stop (mute)" : "Start talking";
+    $("micToggleText").textContent = VA.micLive ? "Mute mic" : "Muted · tap to talk";
   }
-  function showMicToggle(on) { micToggle.hidden = !on; if (!on) { VA.micLive = false; micToggle.dataset.m = "muted"; $("micToggleText").textContent = "Start talking"; } }
+  function showMicToggle(on) { micToggle.hidden = !on; if (!on) { VA.micLive = false; micToggle.dataset.m = "muted"; $("micToggleText").textContent = "Muted · tap to talk"; } }
   micToggle.addEventListener("click", () => setMicLive(!VA.micLive));
   document.addEventListener("keydown", (ev) => {
     if (!VA.active || ev.code !== "Space" || ev.repeat) return;

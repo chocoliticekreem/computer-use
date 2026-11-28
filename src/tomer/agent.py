@@ -247,7 +247,9 @@ def _client() -> OpenAI:
     key = os.environ.get("HAI_API_KEY") or dotenv_values(Path.home() / ".config/hai/.env").get("HAI_API_KEY")
     if not key:
         raise RuntimeError("HAI_API_KEY missing: run `holo login --key` or export it")
-    return OpenAI(base_url="https://api.hcompany.ai/v1/", api_key=key)
+    # The H API occasionally hangs for minutes: cap each call and retry instead of freezing the run.
+    return OpenAI(base_url="https://api.hcompany.ai/v1/", api_key=key,
+                  timeout=float(os.environ.get("TOMER_MODEL_TIMEOUT", "40")), max_retries=2)
 
 
 def _trim_images(messages: list[dict], keep: int = 3) -> None:
