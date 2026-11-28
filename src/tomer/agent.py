@@ -516,6 +516,8 @@ class Run:
             {"role": "user", "content": self.task},
         ]
         self.emit("start", {"task": self.task, "driver": self.driver.name, "model": MODEL})
+        if hasattr(self.driver, "new_run"):
+            self.driver.new_run()
         if os.environ.get("TOMER_START_HOME", "1") != "0":
             try:  # start from a clean home screen so a leftover app screen can't be mistaken for the answer
                 self.driver.home()

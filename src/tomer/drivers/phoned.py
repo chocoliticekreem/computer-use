@@ -30,6 +30,10 @@ class PhonedDriver:
         self.name = f"phoned:{phone or 'default'}"
         self._client = httpx.Client(base_url=PHONED_URL, timeout=60)
         self._size = (591, 1280)
+        self.launched: set[str] = set()  # mock apps opened this run (reset by new_run())
+
+    def new_run(self) -> None:
+        self.launched.clear()
 
     def _call(self, path: str, **body) -> dict:
         if self.phone:
@@ -91,8 +95,13 @@ class PhonedDriver:
         udid = self.phone if self.phone and re.fullmatch(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}", self.phone) else None
         if not bundle or not udid:
             return False
-        r = subprocess.run(["xcrun", "devicectl", "device", "process", "launch", "--device", udid,
-                            "--terminate-existing", bundle], capture_output=True, text=True, timeout=30)
+        # Fresh state the first time an app is opened in a run; afterwards just bring it back to the front,
+        # so re-opening the app you're already in doesn't wipe the basket/progress.
+        fresh = bundle not in self.launched
+        cmd = ["xcrun", "devicectl", "device", "process", "launch", "--device", udid]
+        r = subprocess.run(cmd + (["--terminate-existing"] if fresh else []) + [bundle],
+                           capture_output=True, text=True, timeout=30)
+        self.launched.add(bundle)
         if r.returncode != 0:
             return False
         time.sleep(1.5)
