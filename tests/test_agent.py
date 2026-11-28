@@ -316,3 +316,18 @@ def test_approval_granted_after_stop_is_ignored(driver, script):
     run.approve = lambda s: setattr(run, "stop_requested", True) or True
     assert run.run() == "Stopped by user."
     assert driver.log == []
+
+
+@pytest.mark.parametrize("label", ["Photos", "Photos app", "App Store", "Wallet", "AlipayHK", "Tap & Go"])
+def test_off_limits_apps_never_opened_or_tapped(driver, script, label):
+    script([[("open_app", {"name": label})], [click(label)], [("write", {"content": label})],
+            [("answer", {"content": "ok"})]])
+    run, asked, _ = make_run(driver)
+    run.run()
+    assert driver.log == []
+    assert asked == []
+
+
+@pytest.mark.parametrize("label", ["Add photos", "Take a photo", "Settings", "Deliveroo"])
+def test_mentions_of_off_limits_words_still_allowed(label):
+    assert not agent._off_limits(label)

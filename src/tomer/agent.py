@@ -24,6 +24,15 @@ RISKY = re.compile(
     r"|complete\s+(purchase|order|payment)|delete|cancel\s+(order|subscription|membership|booking|plan))\b",
     re.I,
 )
+# The user's hard limits: personal data and money apps are never opened, whatever the task says.
+OFF_LIMITS = {
+    a.strip().lower()
+    for a in os.environ.get(
+        "TOMER_OFF_LIMITS", "Photos,App Store,Wallet,AlipayHK,Tap & Go,Camera,Messages,Mail,Banking"
+    ).split(",")
+    if a.strip()
+}
+OFF_LIMITS_MSG = "REFUSED: {app} is off-limits on this phone (the user's rule). Do not open it; call answer."
 OBSERVE_TRIES = 3
 SKIPPED = "SKIPPED: one action per step, re-observe first"
 
@@ -40,9 +49,19 @@ Rules:
   be sent. submit asks the user and only taps if they approve. Never submit any other way.
 - Set irreversible=true on a click that pays, orders, sends, submits or requests anything.
 - If the user denies a step, do not retry it: call answer.
+- Never open or look inside these apps, even if asked: {off_limits}.
 - If you are stuck after 3 attempts at the same thing, try a different route (search, help menu).
 - When the task is done, or you reached the requested stopping point, call answer with a short
   report of what you saw and did, including any prices or reference numbers on screen."""
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMITS)))
+
+
+def _off_limits(label: str) -> bool:
+    """True when a label names an off-limits app itself ("Photos", "Photos app"), not text that mentions it."""
+    words = re.sub(r"[^\w&\s]", " ", label.lower()).split()
+    while words and words[-1] in ("app", "icon", "application"):
+        words.pop()
+    return " ".join(words) in OFF_LIMITS
 
 TOOLS = [
     {
@@ -219,6 +238,10 @@ class Run:
 
     def _execute(self, name: str, args: dict) -> str:
         d = self.driver
+        if name in ("click", "open_app", "write"):
+            label = str(args.get("element") or args.get("name") or args.get("content") or "")
+            if _off_limits(label):
+                return OFF_LIMITS_MSG.format(app=label.strip())
         if name == "click":
             element, point = str(args.get("element", "")), _point(args)
             if str(args.get("irreversible")).lower() == "true" or RISKY.search(element):
