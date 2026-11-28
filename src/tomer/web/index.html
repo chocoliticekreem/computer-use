@@ -557,7 +557,10 @@ footer svg { color: var(--accent); width: 16px; height: 16px; }
       case "back": return { ic: "back", html: "Going back", text: "Going back" };
       case "home": return { ic: "home", html: "Going to the home screen", text: "Going to the home screen" };
       case "wait": return { ic: "wait", html: "Waiting for the page", text: "Waiting for the page" };
-      case "request_approval": return { ic: "shield", html: "Asking for your OK", text: "Asking for your OK" };
+      case "submit": {
+        const label = a.element || (a.key === "return" ? "Return" : "Submit");
+        return { ic: "shield", html: `Ready to tap <b>${esc(label)}</b>, asking for your OK`, text: "Asking for your OK" };
+      }
       case "answer": return { ic: "check", html: "Wrapping up", text: "Wrapping up" };
       default: return { ic: "tap", html: esc(tool), text: tool };
     }

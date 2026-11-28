@@ -24,3 +24,11 @@ tomer = "tomer:main"
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+markers = ["live: calls the real H Models API (set TOMER_LIVE=1 and TOMER_LIVE_IMAGE)"]

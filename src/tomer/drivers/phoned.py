@@ -5,7 +5,7 @@ import os
 import httpx
 from PIL import Image
 
-from tomer.drivers.base import Screen
+from tomer.drivers.base import SCROLLS, Screen
 
 PHONED_URL = os.environ.get("PHONED_URL", "http://127.0.0.1:47802")
 
@@ -25,8 +25,9 @@ class PhonedDriver:
         r = self._client.post(path, json=body)
         r.raise_for_status()
         data = r.json()
-        if data.get("error"):
-            raise RuntimeError(f"phoned {path}: {data['error']}")
+        # phoned reports failures as HTTP 200 with ok=false and the reason in text.
+        if data.get("ok") is False or data.get("error"):
+            raise RuntimeError(f"phoned {path}: {data.get('text') or data.get('error')}")
         return data
 
     def _px(self, fx: float, fy: float) -> tuple[int, int]:
@@ -34,6 +35,8 @@ class PhonedDriver:
 
     def screenshot(self) -> Screen:
         data = self._call("/screenshot")
+        if "jpeg_b64" not in data:
+            raise RuntimeError(f"phoned /screenshot: {data.get('text') or 'no screen frame (is the iPhone on USB?)'}")
         img = Image.open(io.BytesIO(base64.b64decode(data["jpeg_b64"])))
         self._size = img.size
         return Screen(img)
@@ -46,6 +49,9 @@ class PhonedDriver:
         x1, y1 = self._px(fx1, fy1)
         x2, y2 = self._px(fx2, fy2)
         self._call("/drag", from_x=x1, from_y=y1, to_x=x2, to_y=y2)
+
+    def scroll(self, direction: str) -> None:
+        self.swipe(*SCROLLS[direction])
 
     def type_text(self, text: str) -> None:
         self._call("/type_text", text=text)

@@ -4,6 +4,7 @@ import asyncio
 import json
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -32,13 +33,14 @@ class Hub:
         if kind == "screen":
             self.last_screen = event
         else:
+            if kind == "approval":
+                self.decision.clear()
             self.history.append(event)
         if self.loop:
             for q in list(self.subscribers):
                 self.loop.call_soon_threadsafe(q.put_nowait, event)
 
     def wait_approval(self, summary: str) -> bool:
-        self.decision.clear()
         self.decision.wait(timeout=600)
         return self.decision.is_set() and self.approved
 
@@ -59,13 +61,15 @@ class DecisionIn(BaseModel):
 def build_app(driver_spec: str) -> FastAPI:
     from tomer import _driver
 
-    app = FastAPI(title="Tomer")
     hub = Hub()
     driver = _driver(driver_spec)
 
-    @app.on_event("startup")
-    async def _startup() -> None:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
         hub.loop = asyncio.get_running_loop()
+        yield
+
+    app = FastAPI(title="Tomer", lifespan=lifespan)
 
     @app.get("/")
     def index() -> FileResponse:

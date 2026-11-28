@@ -12,12 +12,20 @@ from dotenv import dotenv_values
 from openai import OpenAI
 
 from tomer.drivers import Driver
+from tomer.drivers.base import SCROLLS
 
 MODEL = os.environ.get("TOMER_MODEL", "holo4-27b")
+# Anchored at the label start: only buttons that commit something, not navigation that mentions it.
 RISKY = re.compile(
-    r"\b(pay|place order|confirm|checkout|submit|send|request refund|buy|book|order now|delete|cancel)\b",
+    r"^\W*(pay|place(\s+(your|my|the))?\s+order|order\s+now|submit|send|confirm|buy|purchase|subscribe"
+    r"|request(\s+a)?\s+refund|(get|issue)(\s+a)?\s+refund|refund|start(\s+a)?\s+return"
+    r"|start(\s+(your|my|a))?\s+(free\s+)?trial|top\s?up|transfer|tip|donate|book(\s+now)?"
+    r"|file(\s+a)?\s+(claim|dispute|complaint)|open(\s+a)?\s+dispute|continue\s+to\s+pay(ment)?"
+    r"|complete\s+(purchase|order|payment)|delete|cancel\s+(order|subscription|membership|booking|plan))\b",
     re.I,
 )
+OBSERVE_TRIES = 3
+SKIPPED = "SKIPPED: one action per step, re-observe first"
 
 SYSTEM_PROMPT = """You are Tomer, an agent that acts on the user's behalf on their real iPhone.
 You see one screenshot of the phone per step and do exactly one action per step.
@@ -25,11 +33,13 @@ You see one screenshot of the phone per step and do exactly one action per step.
 Rules:
 - Work like a careful human: open the right app, read the screen, tap clearly visible controls.
 - Coordinates are integers 0-1000 relative to the screenshot (0,0 top-left).
-- After typing into a search field, use press_enter or tap the suggestion.
+- After typing into a search field, tap the suggestion or the keyboard's search key.
 - If a popup, cookie banner or tooltip blocks you, dismiss it first.
-- Before ANY irreversible or money-related step (submitting a claim, refund request, payment,
-  order, message, dispute, cancellation), call request_approval with a plain-English summary of
-  exactly what will be sent, and wait. Never submit without approval.
+- Do ANY irreversible or money-related step (submitting a claim, refund request, payment, order,
+  message, dispute, cancellation) with submit, giving a plain-English summary of exactly what will
+  be sent. submit asks the user and only taps if they approve. Never submit any other way.
+- Set irreversible=true on a click that pays, orders, sends, submits or requests anything.
+- If the user denies a step, do not retry it: call answer.
 - If you are stuck after 3 attempts at the same thing, try a different route (search, help menu).
 - When the task is done, or you reached the requested stopping point, call answer with a short
   report of what you saw and did, including any prices or reference numbers on screen."""
@@ -46,8 +56,12 @@ TOOLS = [
                     "element": {"type": "string", "description": "Visible label of what you tap"},
                     "x": {"type": "integer", "description": "X coordinate as integer in [0, 1000]"},
                     "y": {"type": "integer", "description": "Y coordinate as integer in [0, 1000]"},
+                    "irreversible": {
+                        "type": "boolean",
+                        "description": "true if this tap pays, orders, sends, submits or requests anything",
+                    },
                 },
-                "required": ["element", "x", "y"],
+                "required": ["element", "x", "y", "irreversible"],
             },
         },
     },
@@ -58,10 +72,7 @@ TOOLS = [
             "description": "Type text into the currently focused field (tap the field first).",
             "parameters": {
                 "type": "object",
-                "properties": {
-                    "content": {"type": "string"},
-                    "press_enter": {"type": "boolean", "default": False},
-                },
+                "properties": {"content": {"type": "string"}},
                 "required": ["content"],
             },
         },
@@ -112,11 +123,18 @@ TOOLS = [
     {
         "type": "function",
         "function": {
-            "name": "request_approval",
-            "description": "Ask the user to approve an irreversible step before doing it.",
+            "name": "submit",
+            "description": "Do an irreversible step (pay, order, send, submit, request). Asks the user "
+            "first and taps (x,y) or presses key only if they approve.",
             "parameters": {
                 "type": "object",
-                "properties": {"summary": {"type": "string", "description": "Exactly what will be submitted"}},
+                "properties": {
+                    "summary": {"type": "string", "description": "Exactly what will be sent or paid"},
+                    "element": {"type": "string", "description": "Visible label of the button"},
+                    "x": {"type": "integer", "description": "X coordinate as integer in [0, 1000]"},
+                    "y": {"type": "integer", "description": "Y coordinate as integer in [0, 1000]"},
+                    "key": {"type": "string", "enum": ["return"], "description": "Press Return instead of tapping"},
+                },
                 "required": ["summary"],
             },
         },
@@ -134,13 +152,6 @@ TOOLS = [
         },
     },
 ]
-
-SCROLLS = {
-    "down": (0.5, 0.75, 0.5, 0.3),
-    "up": (0.5, 0.3, 0.5, 0.75),
-    "left": (0.85, 0.5, 0.15, 0.5),
-    "right": (0.15, 0.5, 0.85, 0.5),
-}
 
 Emit = Callable[[str, dict], None]
 Approve = Callable[[str], bool]
@@ -165,6 +176,14 @@ def _trim_images(messages: list[dict], keep: int = 3) -> None:
                     m["content"][i] = {"type": "text", "text": "[screenshot evicted]"}
 
 
+def _point(args: dict) -> tuple[float, float]:
+    """0..1000 model coordinates -> 0..1 fractions, validated before any approval is asked."""
+    try:
+        return tuple(min(max(int(args[k]), 0), 1000) / 1000 for k in ("x", "y"))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("needs integer x and y in [0, 1000] (or key='return' for submit)") from None
+
+
 @dataclass
 class Run:
     task: str
@@ -174,7 +193,6 @@ class Run:
     max_steps: int = 40
     stop_requested: bool = False
     steps: list[dict] = field(default_factory=list)
-    _approved: bool = False
 
     def _observe(self) -> dict:
         screen = self.driver.screenshot()
@@ -189,23 +207,52 @@ class Run:
             ],
         }
 
+    def _ask(self, summary: str) -> bool:
+        self.emit("approval", {"summary": summary})
+        ok = self.approve(summary) and not self.stop_requested
+        self.emit("approval_result", {"approved": ok, "summary": summary})
+        return ok
+
+    def _tap(self, point: tuple[float, float]) -> None:
+        self.driver.tap(*point)
+        time.sleep(1.2)
+
     def _execute(self, name: str, args: dict) -> str:
         d = self.driver
         if name == "click":
-            if RISKY.search(args.get("element", "")) and not self._approved:
-                return "BLOCKED: this looks irreversible. Call request_approval first."
-            self._approved = False
-            d.tap(args["x"] / 1000, args["y"] / 1000)
-            time.sleep(1.2)
-            return f"tapped {args.get('element')}"
-        if name == "write":
-            d.type_text(args["content"])
-            if args.get("press_enter"):
+            element, point = str(args.get("element", "")), _point(args)
+            if str(args.get("irreversible")).lower() == "true" or RISKY.search(element):
+                if not self._ask(f"Tap \u201c{element}\u201d"):
+                    return "DENIED: the user did not approve this. Do not retry it; call answer."
+                self._tap(point)
+                return f"tapped {element} (approved by the user)"
+            self._tap(point)
+            return f"tapped {element}"
+        if name == "submit":
+            point = None if args.get("key") == "return" else _point(args)
+            # The user approves the button too, not just the model's own description of it.
+            how = "press Return" if point is None else f"tap \u201c{args.get('element') or 'the button'}\u201d"
+            if not self._ask(f"{args['summary']} ({how})"):
+                return "DENIED: do not submit. Call answer."
+            if point:
+                self._tap(point)
+            else:
                 d.press_enter()
+                time.sleep(1.2)
+            return f"submitted: {args['summary']}"
+        if name == "write":
+            # A newline is a Return key press on the phone, which would send or submit ungated.
+            if any(c in args["content"] for c in "\r\n"):
+                return "ERROR: no newlines in write; type one line, then use submit with key='return' to send"
+            d.type_text(args["content"])
             time.sleep(0.8)
+            if args.get("press_enter"):
+                return "typed; Return was NOT pressed: tap the on-screen key, or use submit with key='return'"
             return "typed"
         if name == "scroll":
-            d.swipe(*SCROLLS[args["direction"]])
+            if args.get("direction") not in SCROLLS:
+                return f"ERROR: direction must be one of {sorted(SCROLLS)}"
+            d.scroll(args["direction"])
             time.sleep(0.8)
             return f"scrolled {args['direction']}"
         if name == "open_app":
@@ -223,13 +270,27 @@ class Run:
         if name == "wait":
             time.sleep(min(float(args.get("seconds", 2)), 10))
             return "waited"
-        if name == "request_approval":
-            self.emit("approval", {"summary": args["summary"]})
-            ok = self.approve(args["summary"])
-            self._approved = ok
-            self.emit("approval_result", {"approved": ok})
-            return "APPROVED: go ahead with exactly that step." if ok else "DENIED: do not submit. Call answer."
         return f"unknown tool {name}"
+
+    def _observe_retrying(self, step: int) -> dict | str:
+        """A Mirroring pause or a dropped phoned frame is usually transient: retry before giving up.
+        Returns the observation message, or the last error once every attempt failed."""
+        error = ""
+        for attempt in range(1, OBSERVE_TRIES + 1):
+            if attempt > 1:
+                if self.stop_requested:
+                    break
+                time.sleep(2.0)
+            try:
+                return self._observe()
+            except Exception as e:
+                error = str(e)
+                self.emit("error", {"step": step, "error": f"screenshot failed ({attempt}/{OBSERVE_TRIES}): {e}"})
+        return error
+
+    def _stopped(self, steps: int) -> str:
+        self.emit("done", {"answer": "Stopped by user.", "steps": steps})
+        return "Stopped by user."
 
     def run(self) -> str:
         client = _client()
@@ -240,9 +301,15 @@ class Run:
         self.emit("start", {"task": self.task, "driver": self.driver.name, "model": MODEL})
         for step in range(1, self.max_steps + 1):
             if self.stop_requested:
-                self.emit("done", {"answer": "Stopped by user.", "steps": step - 1})
-                return "Stopped by user."
-            messages.append(self._observe())
+                return self._stopped(step - 1)
+            observation = self._observe_retrying(step)
+            if self.stop_requested:
+                return self._stopped(step - 1)
+            if isinstance(observation, str):
+                answer = f"Lost sight of the phone: {observation}"
+                self.emit("done", {"answer": answer, "steps": step - 1})
+                return answer
+            messages.append(observation)
             _trim_images(messages)
             t0 = time.time()
             resp = client.chat.completions.create(
@@ -253,19 +320,24 @@ class Run:
                 temperature=0.8,
                 reasoning_effort=os.environ.get("TOMER_EFFORT", "low"),
             )
+            if self.stop_requested:
+                return self._stopped(step - 1)
             msg = resp.choices[0].message
-            messages.append(
-                {
-                    "role": "assistant",
-                    "content": msg.content,
-                    "tool_calls": [tc.model_dump() for tc in msg.tool_calls or []],
-                }
-            )
-            if not msg.tool_calls:
+            calls = msg.tool_calls or []
+            dumped = [c.model_dump() for c in calls]
+            messages.append({"role": "assistant", "content": msg.content, "tool_calls": dumped})
+            if not calls:
                 continue
-            for call in msg.tool_calls:
-                name = call.function.name
+            # One action per step: later calls were planned on a screen that the first one changes.
+            call, name = calls[0], calls[0].function.name
+            try:
                 args = json.loads(call.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = None
+            if not isinstance(args, dict):
+                result = "ERROR: invalid JSON arguments, resend the call"
+                self.emit("error", {"step": step, "error": f"{name}: {result}"})
+            else:
                 self.emit("action", {"step": step, "tool": name, "args": args, "think_s": round(time.time() - t0, 1)})
                 if name == "answer":
                     self.emit("done", {"answer": args.get("content", ""), "steps": step})
@@ -276,6 +348,8 @@ class Run:
                     result = f"ERROR: {e}"
                     self.emit("error", {"step": step, "error": str(e)})
                 self.steps.append({"step": step, "tool": name, "args": args, "result": result})
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+            for extra in calls[1:]:
+                messages.append({"role": "tool", "tool_call_id": extra.id, "content": SKIPPED})
         self.emit("done", {"answer": "Step budget exhausted.", "steps": self.max_steps})
         return "Step budget exhausted."

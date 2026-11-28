@@ -21,6 +21,9 @@ class DryDriver:
     def swipe(self, fx1, fy1, fx2, fy2):
         self.log.append(("swipe", fx1, fy1, fx2, fy2))
 
+    def scroll(self, direction):
+        self.log.append(("scroll", direction))
+
     def type_text(self, text):
         self.log.append(("type", text))
 

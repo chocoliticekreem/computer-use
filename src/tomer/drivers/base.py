@@ -28,6 +28,14 @@ class Screen:
         return base64.b64encode(buf.getvalue()).decode()
 
 
+SCROLLS = {
+    "down": (0.5, 0.75, 0.5, 0.3),
+    "up": (0.5, 0.3, 0.5, 0.75),
+    "left": (0.85, 0.5, 0.15, 0.5),
+    "right": (0.15, 0.5, 0.85, 0.5),
+}
+
+
 class Driver(Protocol):
     """A phone the agent can see and touch. Coordinates are fractions 0..1 of the screen."""
 
@@ -38,6 +46,8 @@ class Driver(Protocol):
     def tap(self, fx: float, fy: float) -> None: ...
 
     def swipe(self, fx1: float, fy1: float, fx2: float, fy2: float) -> None: ...
+
+    def scroll(self, direction: str) -> None: ...
 
     def type_text(self, text: str) -> None: ...
 
