@@ -1,15 +1,17 @@
 """Tomer web server: one run at a time, live events over SSE, approval gate over HTTP."""
 
 import asyncio
+import io
 import json
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from tomer.agent import Run
@@ -49,6 +51,90 @@ class Hub:
         return bool(self.thread and self.thread.is_alive())
 
 
+class LockedDriver:
+    """Serialises every driver call (agent, live feed, manual input) through one lock."""
+
+    def __init__(self, driver):
+        self._driver = driver
+        self.lock = threading.RLock()
+
+    def __getattr__(self, name):
+        attr = getattr(self._driver, name)
+        if not callable(attr):
+            return attr
+
+        def call(*args, **kwargs):
+            with self.lock:
+                return attr(*args, **kwargs)
+
+        return call
+
+
+@contextmanager
+def keep_desktop(enabled: bool):
+    """Mirror input moves the real cursor and focuses iPhone Mirroring; put both back afterwards."""
+    if not enabled:
+        yield
+        return
+    try:
+        import Quartz
+        from AppKit import NSApplicationActivateIgnoringOtherApps, NSWorkspace
+
+        front = NSWorkspace.sharedWorkspace().frontmostApplication()
+        cursor = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
+    except Exception:
+        yield
+        return
+    try:
+        yield
+    finally:
+        time.sleep(0.15)  # let trailing events land in Mirroring before focus moves back
+        try:
+            Quartz.CGWarpMouseCursorPosition(cursor)
+            if front is not None:
+                front.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+        except Exception:
+            pass
+
+
+def frame_jpeg(screen, max_edge: int = 900, quality: int = 62) -> bytes:
+    img = screen.image.convert("RGB")
+    scale = max_edge / max(img.size)
+    if scale < 1:
+        img = img.resize((round(img.width * scale), round(img.height * scale)))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
+
+
+Frac = Field(ge=0.0, le=1.0)
+
+
+class TapIn(BaseModel):
+    fx: float = Frac
+    fy: float = Frac
+
+
+class SwipeIn(BaseModel):
+    fx1: float = Frac
+    fy1: float = Frac
+    fx2: float = Frac
+    fy2: float = Frac
+
+
+class ScrollIn(BaseModel):
+    direction: Literal["up", "down", "left", "right"]
+
+
+class TypeIn(BaseModel):
+    text: str = Field(default="", max_length=2000)
+    enter: bool = False
+
+
+class KeyIn(BaseModel):
+    key: Literal["enter"]
+
+
 class TaskIn(BaseModel):
     task: str
     max_steps: int = 40
@@ -62,7 +148,9 @@ def build_app(driver_spec: str) -> FastAPI:
     from tomer import _driver
 
     hub = Hub()
-    driver = _driver(driver_spec)
+    raw = _driver(driver_spec)
+    driver = LockedDriver(raw)
+    restore = getattr(raw, "name", "") == "mirror"
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -77,7 +165,12 @@ def build_app(driver_spec: str) -> FastAPI:
 
     @app.get("/api/state")
     def state() -> dict:
-        return {"busy": hub.busy, "driver": driver.name, "history": hub.history[-200:], "screen": hub.last_screen}
+        stream = None
+        if driver.name.startswith("phoned"):
+            from tomer.drivers.phoned import PHONED_URL
+            stream = f"{PHONED_URL}/stream.mjpeg?fps=60&max=960&q=0.6"
+        return {"busy": hub.busy, "driver": driver.name, "history": hub.history[-200:], "screen": hub.last_screen,
+                "stream_url": stream}
 
     @app.post("/api/screen")
     def screen() -> dict:
@@ -87,6 +180,70 @@ def build_app(driver_spec: str) -> FastAPI:
             raise HTTPException(503, str(e)) from e
         hub.emit("screen", {"jpeg_b64": s.jpeg_b64(), "w": s.width, "h": s.height})
         return {"ok": True}
+
+    @app.get("/api/frame")
+    def frame(max_edge: int = 900, quality: int = 62) -> Response:
+        """Live feed: one cheap JPEG, never queued behind a long agent action (204 = try again)."""
+        if not driver.lock.acquire(timeout=1.0):
+            return Response(status_code=204, headers={"Cache-Control": "no-store"})
+        try:
+            grab = getattr(raw, "frame", None) or raw.screenshot
+            shot = grab()
+        except Exception as e:
+            raise HTTPException(503, str(e))
+        finally:
+            driver.lock.release()
+        body = frame_jpeg(shot, max(240, min(max_edge, 1600)), max(30, min(quality, 90)))
+        return Response(body, media_type="image/jpeg", headers={
+            "Cache-Control": "no-store", "X-Frame-W": str(shot.width), "X-Frame-H": str(shot.height),
+        })
+
+    def clamp(fx: float, fy: float) -> tuple[float, float]:
+        left, top, right, bottom = getattr(raw, "content_box", (0.0, 0.0, 1.0, 1.0))
+        return min(max(fx, left), right - 1e-3), min(max(fy, top), bottom - 1e-3)
+
+    def manual(fn, *args) -> dict:
+        if hub.busy:
+            raise HTTPException(409, "Tomer is driving the phone: take over first")
+        with driver.lock, keep_desktop(restore):
+            try:
+                fn(*args)
+            except RuntimeError as e:
+                raise HTTPException(503, str(e))
+        return {"ok": True}
+
+    @app.post("/api/tap")
+    def tap(body: TapIn) -> dict:
+        return manual(raw.tap, *clamp(body.fx, body.fy))
+
+    @app.post("/api/swipe")
+    def swipe(body: SwipeIn) -> dict:
+        return manual(raw.swipe, *clamp(body.fx1, body.fy1), *clamp(body.fx2, body.fy2))
+
+    @app.post("/api/scroll")
+    def scroll(body: ScrollIn) -> dict:
+        return manual(raw.scroll, body.direction)
+
+    @app.post("/api/type")
+    def type_text(body: TypeIn) -> dict:
+        def go() -> None:
+            if body.text:
+                raw.type_text(body.text)
+            if body.enter:
+                raw.press_enter()
+        return manual(go)
+
+    @app.post("/api/key")
+    def key(body: KeyIn) -> dict:
+        return manual(raw.press_enter)
+
+    @app.post("/api/home")
+    def home() -> dict:
+        return manual(raw.home)
+
+    @app.post("/api/back")
+    def back() -> dict:
+        return manual(raw.back)
 
     @app.post("/api/run")
     def start(body: TaskIn) -> dict:

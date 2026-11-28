@@ -86,7 +86,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
 
 /* Stage */
 .stage {
-  position: relative; min-height: 0; display: grid; grid-template-rows: auto 1fr auto;
+  position: relative; min-height: 0; display: grid; grid-template-rows: auto 1fr auto auto;
   padding: 16px 28px 18px; background: var(--sunken); border-right: 1px solid var(--line);
 }
 .stage-bar { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; }
@@ -160,6 +160,51 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   font-size: 19px; font-weight: 500; letter-spacing: -.01em; color: var(--ink);
   display: flex; align-items: center; justify-content: center; gap: 10px;
 }
+/* Live phone control */
+.stage-bar { gap: 12px; }
+.live { min-width: 0; white-space: nowrap; }
+.live #liveText { flex: none; }
+.live .lmeta { color: var(--faint); font-size: 11.5px; letter-spacing: .02em; text-transform: none; margin-left: 4px; font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bar-right .ghost { white-space: nowrap; flex: none; }
+.live[data-on="1"] .lbadge { color: #FF5A4E; font-weight: 500; }
+.bar-right { display: flex; align-items: center; gap: 4px; }
+.ghost.sm { height: 34px; padding: 0 11px; font-size: 14px; }
+.ghost svg.i { width: 16px; height: 16px; }
+.screen.ctl { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.screen.ctl img { -webkit-user-drag: none; }
+.screen.locked { cursor: not-allowed; }
+.screen.streaming img { transition: opacity .1s linear; }
+.screen.signal-lost img { filter: grayscale(.6) brightness(.6); transition: filter .4s; }
+.drag-line { position: absolute; z-index: 6; height: 3px; border-radius: 3px; background: linear-gradient(90deg, rgba(203,242,106,.15), var(--accent)); transform-origin: 0 50%; pointer-events: none; box-shadow: 0 0 14px rgba(203,242,106,.6); }
+.drag-dot { position: absolute; z-index: 6; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--accent); pointer-events: none; box-shadow: 0 0 18px rgba(203,242,106,.8); }
+.tap.mine .ring { animation-duration: .7s; }
+.tap.mine .core { width: 16px; height: 16px; left: -8px; top: -8px; }
+.lockveil {
+  position: absolute; inset: 0; z-index: 7; display: grid; place-items: end center; padding-bottom: 14%; pointer-events: none;
+  opacity: 0; transition: opacity .25s;
+}
+.lockveil span { padding: 8px 14px; border-radius: 12px; background: rgba(10,10,12,.86); border: 1px solid var(--line-2); font-size: 14px; color: var(--muted); backdrop-filter: blur(8px); }
+.screen.locked.hint .lockveil { opacity: 1; }
+.pad { position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: 8px; padding-top: 14px; }
+.pbtn {
+  display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border-radius: 12px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 14px; font-family: inherit; cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s;
+}
+.pbtn:hover:not(:disabled) { color: var(--text); border-color: var(--line-2); background: var(--panel-3); }
+.pbtn:disabled { opacity: .4; cursor: not-allowed; }
+.pbtn svg.i { width: 16px; height: 16px; }
+.pbtn.take { display: none; background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.pbtn.take:hover { background: rgba(203,242,106,.2); color: var(--accent); }
+.busy .pbtn.take { display: inline-flex; }
+.typebox { display: flex; align-items: center; height: 38px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); padding: 0 4px 0 12px; width: min(280px, 40%); transition: border-color .2s; }
+.typebox:focus-within { border-color: var(--accent-line); }
+.typebox input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px; }
+.typebox input::placeholder { color: var(--faint); }
+.typebox button { height: 30px; width: 30px; display: grid; place-items: center; border-radius: 9px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.typebox button:hover:not(:disabled) { color: var(--accent-ink); background: var(--accent); }
+.typebox button svg.i { width: 15px; height: 15px; }
+.typebox.off { opacity: .4; }
 .caption .c-step { font-family: var(--mono); font-size: 14px; color: var(--faint); font-weight: 400; }
 .caption .c-text { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .caption.idle { color: var(--muted); font-size: 16px; font-weight: 400; }
@@ -364,18 +409,32 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   <main>
     <section class="stage" id="stage">
       <div class="stage-bar">
-        <div class="live" id="live" data-on="0"><span class="ldot"></span><span id="liveText">Phone connected</span></div>
-        <button class="ghost" id="refreshBtn" title="Refresh the phone screen"></button>
+        <div class="live" id="live" data-on="0"><span class="ldot"></span><span id="liveText">Phone connected</span><span class="lmeta" id="liveMeta"></span></div>
+        <div class="bar-right">
+          <button class="ghost sm" id="feedBtn" aria-pressed="true" title="Pause or resume the live phone feed"></button>
+          <button class="ghost sm" id="refreshBtn" title="Grab the phone screen now"></button>
+        </div>
       </div>
       <div class="stage-fit" id="fit">
         <div class="device portrait" id="device">
           <div class="island"></div>
           <div class="screen" id="screen">
             <div class="empty-screen" id="emptyScreen"><div class="clock" id="clock">9:41</div><div class="sub">Waiting for the first screenshot</div></div>
-            <img id="imgA" alt="" style="opacity:0">
-            <img id="imgB" alt="" style="opacity:0">
+            <img id="imgA" alt="" draggable="false" style="opacity:0">
+            <img id="imgB" alt="" draggable="false" style="opacity:0">
+            <img id="imgLive" alt="" draggable="false" style="opacity:0;z-index:1">
+            <div class="lockveil"><span>Tomer is driving · press Take over to use the phone</span></div>
           </div>
         </div>
+      </div>
+      <div class="pad" id="pad">
+        <button type="button" class="pbtn" id="backBtn" title="Back (swipe from the left edge)"></button>
+        <button type="button" class="pbtn" id="homeBtn" title="Home screen"></button>
+        <form class="typebox" id="typeForm" autocomplete="off">
+          <input id="typeInput" placeholder="Type into the phone…" aria-label="Type into the focused field on the phone" maxlength="2000">
+          <button type="submit" id="typeBtn" title="Type it (Enter also presses Return on the phone when the box is empty)"></button>
+        </form>
+        <button type="button" class="pbtn take" id="takeBtn" title="Stop Tomer and control the phone yourself"></button>
       </div>
       <div class="caption idle" id="caption"><span class="c-text">Tomer drives your real phone, one tap at a time.</span></div>
     </section>
@@ -459,7 +518,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   const S = {
     events: [], keys: new Set(), busy: false, driver: "", pending: null,
     runStart: null, lastEventAt: Date.now(), lastKind: null, sse: "connecting",
-    screen: null, front: "A", speakOn: true, screenSinceAction: true, lastTool: null,
+    screen: null, front: "A", speakOn: true, screenSinceAction: true, lastTool: null, hasFrame: false,
   };
 
   // ---------- Voice: isolated so ElevenLabs can replace it later ----------
@@ -758,7 +817,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     d = String(d || "");
     if (d.startsWith("dry:")) return "dry run";
     if (d === "mirror") return "iPhone Mirroring";
-    if (d === "phoned") return "iPhone";
+    if (d.startsWith("phoned")) return "Bluetooth + USB";
     return d || "iPhone";
   }
 
@@ -783,25 +842,280 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   }
   new ResizeObserver(layoutPhone).observe(fit);
 
+  function setAspect(w, h) {
+    if (!w || !h) return;
+    const a = w / h;
+    if (Math.abs(a - aspect) > 0.001) { aspect = a; layoutPhone(); }
+  }
+
+  // Double-buffered swap: the new frame fades in over the old one once decoded.
+  function swapImage(src) {
+    return new Promise((resolve) => {
+      const next = S.front === "A" ? $("imgB") : $("imgA");
+      const cur = S.front === "A" ? $("imgA") : $("imgB");
+      if (next.dataset.blob) { URL.revokeObjectURL(next.dataset.blob); next.dataset.blob = ""; }
+      if (src.startsWith("blob:")) next.dataset.blob = src;
+      next.onload = () => {
+        next.style.zIndex = 1; cur.style.zIndex = 0;
+        next.style.opacity = 1; cur.style.opacity = 0;
+        $("emptyScreen").style.display = "none";
+        S.hasFrame = true;
+        resolve(true);
+      };
+      next.onerror = () => resolve(false);
+      next.src = src;
+      S.front = S.front === "A" ? "B" : "A";
+    });
+  }
+
   function setScreen(ev) {
     if (!ev || !ev.jpeg_b64) return;
     S.screen = ev;
-    if (ev.w && ev.h) {
-      const a = ev.w / ev.h;
-      if (Math.abs(a - aspect) > 0.001) { aspect = a; layoutPhone(); }
-    }
-    const next = S.front === "A" ? $("imgB") : $("imgA");
-    const cur = S.front === "A" ? $("imgA") : $("imgB");
-    next.onload = () => {
-      next.style.zIndex = 1; cur.style.zIndex = 0;
-      next.style.opacity = 1; cur.style.opacity = 0;
-      $("emptyScreen").style.display = "none";
-    };
-    next.src = "data:image/jpeg;base64," + ev.jpeg_b64;
-    S.front = S.front === "A" ? "B" : "A";
+    setAspect(ev.w, ev.h);
+    swapImage("data:image/jpeg;base64," + ev.jpeg_b64);
     if (S.lastKind === "action") S.screenSinceAction = true;
     settleTaps();
   }
+
+  // ---------- Live feed: one request in flight, ~2 fps, paused when the tab is hidden ----------
+  const LIVE = { on: true, okAt: 0, lat: 0, fails: 0, stamps: [], err: "", wake: null, streamOn: false, retry: null };
+  try { LIVE.on = localStorage.getItem("tomer.live") !== "0"; } catch (err) {}
+  const FRAME_MS = 480;
+
+  function nap(ms) {
+    return new Promise((resolve) => {
+      const t = setTimeout(done, ms);
+      function done() { clearTimeout(t); LIVE.wake = null; resolve(); }
+      LIVE.wake = done;
+    });
+  }
+  function kickFeed() { if (LIVE.wake) LIVE.wake(); }
+
+  async function grabFrame() {
+    const t0 = performance.now();
+    const r = await fetch("/api/frame?max_edge=900&quality=62&t=" + Date.now(), { cache: "no-store" });
+    if (r.status === 204) return false;  // driver busy with a long action; try again shortly
+    if (!r.ok) {
+      let msg = "HTTP " + r.status;
+      try { msg = (await r.json()).detail || msg; } catch (err) {}
+      throw new Error(msg);
+    }
+    const blob = await r.blob();
+    setAspect(+r.headers.get("X-Frame-W"), +r.headers.get("X-Frame-H"));
+    await swapImage(URL.createObjectURL(blob));
+    const now = performance.now();
+    LIVE.lat = now - t0; LIVE.okAt = Date.now(); LIVE.fails = 0; LIVE.err = "";
+    LIVE.stamps.push(now);
+    while (LIVE.stamps.length && now - LIVE.stamps[0] > 3000) LIVE.stamps.shift();
+    return true;
+  }
+
+  // ---------- 60 fps: MJPEG straight from phoned when the driver supports it ----------
+  function stopStream() {
+    const img = $("imgLive");
+    LIVE.streamOn = false;
+    img.style.opacity = 0;
+    img.removeAttribute("src");
+  }
+  function startStream() {
+    clearTimeout(LIVE.retry);
+    if (!S.streamUrl || !LIVE.on || document.hidden) { stopStream(); return; }
+    const img = $("imgLive");
+    const ready = () => {
+      if (!img.naturalWidth) return;
+      setAspect(img.naturalWidth, img.naturalHeight);
+      img.style.opacity = 1;
+      $("emptyScreen").style.display = "none";
+      S.hasFrame = true; LIVE.streamOn = true; LIVE.okAt = Date.now(); LIVE.fails = 0; LIVE.err = "";
+      paintLive();
+    };
+    img.onload = ready;
+    img.onerror = () => {
+      stopStream();
+      LIVE.retry = setTimeout(startStream, 3000);  // polling covers the gap meanwhile
+    };
+    img.src = S.streamUrl + "&t=" + Date.now();
+    setTimeout(ready, 1500);  // some browsers only fire load once for multipart streams
+  }
+
+  async function pump() {
+    for (;;) {
+      if (LIVE.streamOn) { LIVE.okAt = Date.now(); paintLive(); await nap(1000); continue; }
+      if (!LIVE.on || document.hidden) { paintLive(); await nap(1000); continue; }
+      const t0 = performance.now();
+      let wait = FRAME_MS;
+      try { await grabFrame(); }
+      catch (err) { LIVE.fails++; LIVE.err = String(err.message || err); wait = Math.min(5000, 700 * LIVE.fails); }
+      paintLive();
+      await nap(Math.max(40, wait - (performance.now() - t0)));
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) kickFeed(); startStream(); });
+
+  function streaming() { return LIVE.on && !document.hidden && Date.now() - LIVE.okAt < 2500; }
+
+  function paintLive() {
+    const live = $("live"), meta = $("liveMeta");
+    const dev = shortDriver(S.driver);
+    screenEl.classList.toggle("streaming", streaming());
+    screenEl.classList.toggle("signal-lost", LIVE.on && LIVE.fails > 1 && S.hasFrame);
+    if (S.sse !== "open") { live.dataset.on = "off"; $("liveText").textContent = "Reconnecting…"; meta.textContent = ""; return; }
+    if (LIVE.on && LIVE.fails > 1) {
+      live.dataset.on = "off"; $("liveText").textContent = "No signal · " + dev;
+      meta.textContent = trunc(LIVE.err, 60); meta.title = LIVE.err; return;
+    }
+    if (streaming()) {
+      live.dataset.on = "1";
+      $("liveText").innerHTML = `<span class="lbadge">Live</span> · ${S.busy ? "Tomer driving" : "Phone connected"} · ${esc(dev)}`;
+      const n = LIVE.stamps.length;
+      const fps = n > 1 ? (n - 1) / ((LIVE.stamps[n - 1] - LIVE.stamps[0]) / 1000) : 0;
+      meta.textContent = LIVE.streamOn ? "60 fps · stream" : `${fps ? fps.toFixed(1) : "–"} fps · ${Math.round(LIVE.lat)} ms`;
+      meta.title = "Live frames from the phone; latency is capture + encode + download";
+      return;
+    }
+    meta.textContent = ""; meta.title = "";
+    if (S.busy) { live.dataset.on = "1"; $("liveText").textContent = "Live · " + dev; }
+    else { live.dataset.on = "0"; $("liveText").textContent = (LIVE.on ? "Connecting · " : "Phone connected · feed paused · ") + dev; }
+  }
+
+  function paintFeedBtn() {
+    const b = $("feedBtn");
+    b.setAttribute("aria-pressed", String(LIVE.on));
+    b.innerHTML = icon(LIVE.on ? "eye" : "stop") + `<span>${LIVE.on ? "Live feed" : "Feed paused"}</span>`;
+  }
+  $("feedBtn").addEventListener("click", () => {
+    LIVE.on = !LIVE.on;
+    try { localStorage.setItem("tomer.live", LIVE.on ? "1" : "0"); } catch (err) {}
+    paintFeedBtn(); paintLive(); kickFeed(); startStream();
+  });
+  paintFeedBtn();
+
+  // ---------- Click-to-control ----------
+  function frontImg() { return LIVE.streamOn ? $("imgLive") : (S.front === "A" ? $("imgA") : $("imgB")); }
+
+  // Map a client point to 0..1 fractions of the screenshot, honouring object-fit: cover.
+  function toFrac(cx, cy) {
+    const img = frontImg(), r = img.getBoundingClientRect();
+    const nw = img.naturalWidth || r.width, nh = img.naturalHeight || r.height;
+    const k = Math.max(r.width / nw, r.height / nh);
+    const dw = nw * k, dh = nh * k;
+    const ox = r.left + (r.width - dw) / 2, oy = r.top + (r.height - dh) / 2;
+    const c = (v) => Math.max(0, Math.min(1, v));
+    return { fx: c((cx - ox) / dw), fy: c((cy - oy) / dh) };
+  }
+  function local(cx, cy) { const r = screenEl.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top }; }
+
+  let actQueue = Promise.resolve(), actPending = 0;
+  function act(path, body) {
+    if (S.busy) { lockHint(); return Promise.resolve(false); }
+    if (actPending >= 3) return Promise.resolve(false);
+    actPending++;
+    const p = actQueue.then(async () => {
+      try { await api(path, body); return true; }
+      catch (err) {
+        if (err.status === 409) lockHint();
+        else toast(err.detail ? trunc(err.detail, 90) : "Couldn't reach the phone");
+        return false;
+      } finally { actPending--; kickFeed(); }
+    });
+    actQueue = p;
+    return p;
+  }
+
+  let hintT;
+  function lockHint() {
+    screenEl.classList.add("hint");
+    clearTimeout(hintT);
+    hintT = setTimeout(() => screenEl.classList.remove("hint"), 1800);
+  }
+
+  function myTap(x, y) {
+    const t = document.createElement("div");
+    t.className = "tap mine";
+    t.style.left = x + "px"; t.style.top = y + "px";
+    t.innerHTML = `<div class="ring"></div><div class="ring r2"></div><div class="core"></div>`;
+    screenEl.appendChild(t);
+    setTimeout(() => t.remove(), 1200);
+  }
+
+  let drag = null;
+  function clearDrag() { if (drag) { drag.line && drag.line.remove(); drag.dot && drag.dot.remove(); } drag = null; }
+
+  screenEl.classList.add("ctl");
+  screenEl.addEventListener("dragstart", (ev) => ev.preventDefault());
+  screenEl.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || !S.hasFrame) return;
+    ev.preventDefault();
+    if (S.busy) { lockHint(); return; }
+    clearDrag();
+    try { screenEl.setPointerCapture(ev.pointerId); } catch (err) {}
+    const p = local(ev.clientX, ev.clientY);
+    drag = { id: ev.pointerId, cx: ev.clientX, cy: ev.clientY, x: p.x, y: p.y, moved: false, line: null, dot: null };
+  });
+  screenEl.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const p = local(ev.clientX, ev.clientY);
+    const dx = p.x - drag.x, dy = p.y - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+    drag.moved = true;
+    if (!drag.line) {
+      drag.line = document.createElement("div"); drag.line.className = "drag-line";
+      drag.dot = document.createElement("div"); drag.dot.className = "drag-dot";
+      screenEl.append(drag.line, drag.dot);
+    }
+    drag.line.style.left = drag.x + "px"; drag.line.style.top = (drag.y - 1.5) + "px";
+    drag.line.style.width = Math.hypot(dx, dy) + "px";
+    drag.line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    drag.dot.style.left = p.x + "px"; drag.dot.style.top = p.y + "px";
+  });
+  function endDrag(ev, cancelled) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const d = drag;
+    clearDrag();
+    if (cancelled) return;
+    const a = toFrac(d.cx, d.cy);
+    if (!d.moved) {
+      myTap(d.x, d.y);
+      act("/api/tap", a);
+    } else {
+      const b = toFrac(ev.clientX, ev.clientY);
+      act("/api/swipe", { fx1: a.fx, fy1: a.fy, fx2: b.fx, fy2: b.fy });
+    }
+  }
+  screenEl.addEventListener("pointerup", (ev) => endDrag(ev, false));
+  screenEl.addEventListener("pointercancel", (ev) => endDrag(ev, true));
+
+  // Wheel = scroll: coalesce the trackpad stream into one scroll per gesture chunk.
+  let wheelAcc = 0, wheelAccX = 0, wheelBusy = false;
+  screenEl.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    if (!S.hasFrame) return;
+    if (S.busy) { lockHint(); return; }
+    wheelAcc += ev.deltaY; wheelAccX += ev.deltaX;
+    if (wheelBusy || Math.max(Math.abs(wheelAcc), Math.abs(wheelAccX)) < 40) return;
+    const dir = Math.abs(wheelAcc) >= Math.abs(wheelAccX) ? (wheelAcc > 0 ? "down" : "up") : (wheelAccX > 0 ? "right" : "left");
+    wheelAcc = 0; wheelAccX = 0; wheelBusy = true;
+    phoneEffect({ tool: "scroll", args: { direction: dir } });
+    act("/api/scroll", { direction: dir }).finally(() => { wheelBusy = false; wheelAcc = 0; wheelAccX = 0; });
+  }, { passive: false });
+
+  $("backBtn").innerHTML = icon("back") + "<span>Back</span>";
+  $("homeBtn").innerHTML = icon("home") + "<span>Home</span>";
+  $("typeBtn").innerHTML = icon("keyboard");
+  $("takeBtn").innerHTML = icon("tap") + "<span>Take over</span>";
+  $("backBtn").addEventListener("click", () => { phoneEffect({ tool: "back", args: {} }); act("/api/back"); });
+  $("homeBtn").addEventListener("click", () => { phoneEffect({ tool: "home", args: {} }); act("/api/home"); });
+  $("typeForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const box = $("typeInput"), text = box.value;
+    if (!text) { act("/api/key", { key: "enter" }); return; }
+    phoneEffect({ tool: "write", args: { content: text } });
+    act("/api/type", { text }).then((ok) => { if (ok) box.value = ""; });
+  });
+  $("takeBtn").addEventListener("click", async () => {
+    try { await api("/api/stop"); toast("Stopping Tomer — the phone is yours in a moment"); }
+    catch (err) { toast("Couldn't reach Tomer"); }
+  });
 
   function clearTaps() { screenEl.querySelectorAll(".tap,.swipe,.overlay-chip").forEach((n) => n.remove()); }
   function settleTaps() {
@@ -907,10 +1221,10 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     const st = waiting ? "waiting" : S.busy ? "working" : "idle";
     pill.dataset.s = st;
     $("pillText").textContent = waiting ? "Waiting for your OK" : S.busy ? "Working" : "Idle";
-    const live = $("live");
-    if (S.sse !== "open") { live.dataset.on = "off"; $("liveText").textContent = "Reconnecting…"; }
-    else if (S.busy) { live.dataset.on = "1"; $("liveText").textContent = "Live · " + shortDriver(S.driver); }
-    else { live.dataset.on = "0"; $("liveText").textContent = "Phone connected · " + shortDriver(S.driver); }
+    paintLive();
+    screenEl.classList.toggle("locked", S.busy);
+    for (const id of ["backBtn", "homeBtn", "typeInput", "typeBtn"]) $(id).disabled = S.busy;
+    $("typeForm").classList.toggle("off", S.busy);
     if (thinkingRow) thinkingRow.classList.toggle("on", S.busy && !waiting);
     $("sendBtn").disabled = S.busy || !$("input").value.trim();
     $("hintLeft").textContent = S.busy ? "Tomer is on it. Stop it at any step." : "Enter to run. Nothing is sent or paid without your OK.";
@@ -943,7 +1257,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
     if (!r.ok) {
       const detail = await r.json().then((j) => j.detail).catch(() => null);
-      const err = new Error(detail || "HTTP " + r.status); err.status = r.status; throw err;
+      const err = new Error(detail || "HTTP " + r.status); err.status = r.status; err.detail = detail; throw err;
     }
     return r.json();
   }
@@ -973,6 +1287,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
       return false;
     }
     S.driver = s.driver || "";
+    if ((s.stream_url || "") !== S.streamUrl) { S.streamUrl = s.stream_url || ""; startStream(); }
     S.events = []; S.keys = new Set(); S.pending = null; S.runStart = null;
     closeSheet();
     const hist = s.history || [];
@@ -986,8 +1301,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     if (!S.busy) { S.pending = null; closeSheet(); }
     else if (S.pending) openSheet(S.pending.summary, false);
     if (!S.busy && !hist.length) setCaption(null, null);
-    if (s.screen) setScreen(s.screen);
-    else api("/api/screen").catch(() => {});
+    if (s.screen && !S.hasFrame) setScreen(s.screen);
     chrome();
     scrollDown(true);
     return true;
@@ -1057,8 +1371,11 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
     catch (err) { toast("Couldn't reach Tomer"); }
   });
 
-  $("refreshBtn").innerHTML = icon("refresh") + "<span>Refresh screen</span>";
-  $("refreshBtn").addEventListener("click", () => api("/api/screen").catch((e) => toast(e.status === 503 ? e.message : "Couldn't grab the screen")));
+  $("refreshBtn").innerHTML = icon("refresh") + "<span>Refresh</span>";
+  $("refreshBtn").addEventListener("click", () => {
+    if (LIVE.on) { kickFeed(); return; }
+    grabFrame().then(paintLive).catch((err) => toast("Couldn't grab the screen: " + trunc(err.message, 70)));
+  });
 
   function paintVoice() {
     const b = $("voiceBtn");
@@ -1108,6 +1425,7 @@ main { display: grid; grid-template-columns: minmax(400px, 36%) minmax(0, 1fr); 
   chrome();
   connect();
   hydrate();
+  pump();
 })();
 </script>
 </body>

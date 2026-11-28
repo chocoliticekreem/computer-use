@@ -1,171 +1,110 @@
-# Price Audit: plan
+# Tomer: plan
 
-**One line:** real iPhones, each logged into a different kind of user, check the *same* ride, basket or product at the *same moment*. We record the price each one is shown and track it over time. That shows who gets charged what.
+**One line:** heyclicky, but for your iPhone. You get stuck in an app, ask out loud, and an AI buddy looks at your phone screen, **points at exactly where to tap**, and talks you through it. Or you say "just do it", and it taps for you, stopping before anything you can't undo.
+
+**Customer frustration it removes:** "I'm stuck in this app" (bank, energy supplier, airline, carrier, Settings). Today the options are a support call queue, a 40-step help article with screenshots from an older version, or a grandchild. The help pages never match what's on *your* screen.
+
+**Why it's new (originality, 15%):** H Companion and Rio, the Paris winners, did this on the **desktop**. Nobody has done it on a **real phone**. H's own roadmap says "mobile is next", and we're shipping it today on the H Agents API. **Nothing is installed on the phone:** no app, no signing, no developer mode. The phone just thinks a Bluetooth keyboard and mouse are connected.
 
 ---
 
-## 1. What we're testing
+## 1. heyclicky → phone
 
-| Question | How we answer it |
+| Clicky (desktop) | Tomer (iPhone) |
 |---|---|
-| Do different users see different prices for the same thing at the same time? | Run the same item on N phones within 60s of each other and compare. |
-| Is the gap real or just noise? | Run the same item twice on the same phone (the baseline). A gap only counts if it's bigger than that noise and repeats across time slots. |
-| What causes the gap? | Change one thing at a time: account history, device, battery, app version, area. |
-| How do prices move over time? | A scheduled watchlist of specific items, checked every 30–60 minutes. |
+| Hold a hotkey to invoke | **Back Tap:** double-tap the back of the phone (Accessibility → Touch → Back Tap → runs a Shortcut that hits our Mac's webhook). Fallback: a push-to-talk button / spacebar on the Mac. |
+| Sees the screen only when invoked | Grabs **one frame** from the USB screen capture on invoke. No continuous recording. Same privacy line as Clicky. |
+| Ask out loud, it answers out loud | Mac mic → speech-to-text. Reply through **ElevenLabs TTS** (partner, free Creator month). |
+| "Points to exactly where to click" | **Moves the iPhone's own pointer** (the AssistiveTouch cursor, driven by our Bluetooth HID mouse) onto the target **without pressing**. The pointer sits on the button on the real phone. A ring and arrow are also drawn on the Mac-side mirror for the audience. |
+| Talk mode: teaches you | **Teach:** one step at a time. Point, say "tap Wi-Fi Calling", wait until the screen changes (the user tapped), then the next step. |
+| Agents: do the task | **Do:** the agent taps, types and swipes itself, and you watch. |
+| Works in any app, no integrations | Works in any iOS app, because it only sees pixels and sends taps. |
 
-## 2. Apps and items to track (the watchlist)
+## 2. Architecture
 
-Start small: **3 apps, 2–3 items each.** Every item is fixed and repeatable.
-
-| App | Item | Fields we capture | Check every |
-|---|---|---|---|
-| Uber | Old Street station → King's Cross, UberX, "now" | price, ETA, surge or "busy" label, any promo | 30 min |
-| Bolt | same route | price, ETA, promo | 30 min |
-| Deliveroo | one fixed restaurant + fixed basket (e.g. a specific meal), delivered to a fixed address | item price, delivery fee, service fee, small-order fee, total, ETA, promos | 60 min |
-| Uber Eats | same restaurant and basket | same as Deliveroo | 60 min |
-| Sainsbury's / Tesco app | 5 fixed products (Nectar/Clubcard prices) | shelf price, member price, personalised offer | daily |
-| Temu / Shein / Amazon | 3 fixed product URLs | price, "discount" shown, coupon offered | daily |
-
-Store items as data, not code: `watchlist.yaml`.
-
-```yaml
-- id: uber_oldst_kx
-  app: uber
-  kind: ride
-  pickup: "Old Street Station, London"
-  dropoff: "King's Cross Station, London"
-  product: UberX
-  every_min: 30
-- id: roo_mcd_oldst
-  app: deliveroo
-  kind: basket
-  restaurant: "McDonald's - Old Street"
-  items: ["Big Mac Meal"]
-  address: "<fixed test address>"
-  every_min: 60
+```
+ Back Tap / spacebar ──► Mac app (Python server + mirror UI)
+                             │  voice in: STT      voice out: ElevenLabs
+                             ▼
+                H Agents API session (Holo4), mode = teach | do
+                             │  custom tools (awaiting_tool_results)
+                             ▼
+     our tools: screenshot · point(x,y) · tap(x,y) · swipe · type · home · ask_user · approve
+                             │
+                             ▼
+               OUR phone bridge ("our own Zeptap")
+     ├─ input:  Mac as Bluetooth Classic HID keyboard + absolute mouse ──► iPhone
+     └─ screen: iPhone over USB as an AVCaptureDevice (newest frame only)
 ```
 
-## 3. Personas (one per phone)
+- **The H agent does the seeing and grounding.** Every custom tool returns the newest screenshot, so Holo picks the coordinates. Coordinates are fractions (0..1) of the screenshot, which map straight onto HID absolute 0..32767, so no per-model table is needed.
+- **`point(x,y)`** is a HID pointer move with the button up. That's the whole "Clicky pointing" trick on a phone.
+- **Teach-mode wait:** after `point`, poll the frame until it changes and settles (frame diff, a few hundred ms stable), then return the new screenshot to the agent.
 
-Keep everything the same except the thing being tested. Run all phones on the same Wi-Fi and the same addresses.
-
-| Phone | Persona | What's different |
+### 2a. Building our bridge (from `docs/zeptap/`)
+| Part | How | Risk |
 |---|---|---|
-| P1 | Brand new account | no history |
-| P2 | Loyal user | real order and ride history (Arvin's own accounts) |
-| P3 | Lapsed user | account with nothing for 60+ days |
-| P4 | Same account as P1 on a different device | tests whether the device matters (older vs newer iPhone) |
-| P5 | Same account, low battery (<20%) | tests the low-battery myth |
-| P6 | **Control:** same account as P2 | the baseline. Should match P2, and any gap is noise. |
+| Screen | CoreMediaIO `kCMIOHardwarePropertyAllowScreenCaptureDevices` → the iPhone shows up as an AVCaptureDevice → keep newest frame → JPEG ≤1280 px | Low. Well-trodden (QuickTime does it). |
+| HID input | Publish SDP HID record (124-byte descriptor: kbd + absolute pointer), set CoD `0x002540`, pair, open L2CAP 0x11/0x13, write `[0xA1, id, …]` reports | **High.** Recent macOS owns those PSMs, and Zeptap needs private CoreBluetooth calls (01 §4). |
+| Pointer visible | AssistiveTouch on (Settings, or lockdown `AssistiveTouchEnabledByiTunes`) | Low. Just do it in Settings by hand today. |
+| **Fallback for HID** | **ESP32 as the Bluetooth keyboard and mouse**, driven from the Mac over USB serial (`BleKeyboard`/`BleMouse`-style firmware, absolute pointer). Avoids the private macOS APIs entirely. | Medium. Needs an ESP32 on hand. |
 
-Note: we can only test personas we really have. Use our own accounts and never fake identities. A new account means a real sign-up done by Arvin.
+**Rule:** timebox Mac-native HID to **90 min**. If it isn't tapping by 12:30, switch to the ESP32 path.
 
-## 4. How it runs
+## 3. User control (10%), enforced in code
 
-```
-watchlist.yaml ──► scheduler ──► orchestrator ──► Zeptap MCP (http://127.0.0.1:47801/mcp)
-                                     │                 └─ iPhones P1..P6
-                                     ▼
-                          extractor (accessibility text first, vision as fallback)
-                                     ▼
-                     observations DB (SQLite → Postgres later)
-                                     ▼
-                          analysis + live dashboard
-```
+- **Approval gate:** `tap` checks OCR text under/near the target. Anything matching `Pay|Confirm|Buy|Place order|Delete|Send|Transfer|Cancel subscription|Sign out` turns into an `approve` custom tool call. A big Approve / Stop card on the Mac, plus voice ("say yes to go ahead").
+- **Stop anytime:** Back Tap again, or saying "stop", interrupts the H session.
+- **Live view:** mirror of the phone plus the agent's current step and reasoning on the Mac screen.
+- **Privacy:** one frame per invoke in teach mode; frames are kept in memory only; no screenshots saved unless "record demo" is on.
 
-### 4a. One app script ("playbook") per app
-Each playbook is a short script in our orchestrator that calls Zeptap's tools (`open_app`, `tap_text`, `type_text`, …). It takes the phone to the **quote screen** and stops there:
+## 4. Today's build (now → 16:00 submission)
 
-- **Uber:** `launch_app` → tap "Where to?" → `type_text` dropoff → set pickup → wait for product list → **stop on the price list**.
-- **Deliveroo / Uber Eats:** search restaurant → open → add the fixed items → open basket → **stop on the basket total** (never tap checkout).
-- **Supermarket:** search product → open product page → **stop**.
+| Time | Task | Done when |
+|---|---|---|
+| 11:00–11:30 | Repo skeleton. H API key works with a hello session. AssistiveTouch on, phone unlocked, keyboard layout US. | `holo` returns an answer. |
+| 11:00–12:30 (A) | **Screen capture**: Swift/PyObjC helper that serves `GET /frame.jpg`. | Mirror shows live phone. |
+| 11:00–12:30 (B) | **HID input**: Mac-native path; ESP32 fallback ready in parallel. | `tap(0.5,0.5)` opens something on the phone. |
+| 12:30–13:30 | Custom tools on an H session: screenshot, point, tap, swipe, type, home. **Do mode** completes "turn on Dark Mode" end to end. | 3 runs in a row succeed. |
+| 13:30–14:15 | **Teach mode**: point + voice + wait-for-change loop. | Agent walks a human through a 4-step Settings flow. |
+| 14:15–14:45 | Voice in (STT) and out (ElevenLabs). Back Tap → webhook invoke. | Double-tap the phone, ask, hear the answer. |
+| 14:45–15:15 | Approval gate + stop. Mirror UI polish (pointer ring, step list). | A "Pay" button triggers the Approve card. |
+| 15:15–15:45 | Rehearse demo 3×, record a backup video, write the submission. | Video saved. |
+| **15:45** | **Submit at showcase.hcompany.ai/submit** (closes 16:00 sharp). | |
 
-Wherever possible, use `find_text` / `tap_text` (OCR), not pixel positions. Phones have different screen sizes.
+**Scope:** **one phone**, two rehearsed flows. Multi-phone is a "next" slide, not a build task.
 
-### 4b. Line them up
-1. Every phone runs its playbook up to *one step before* the quote. For rides, that's the dropoff typed but not submitted.
-2. A barrier waits until every phone reports it's ready, or times out after 90s.
-3. The orchestrator sends the final tap to all phones at once (parallel Zeptap `tap` calls, one per phone).
-4. Each phone captures within 5s: a `screenshot` plus the accessibility text from `find_text`.
-5. Then **swap the order** on the next run, so no phone is always first.
+## 5. Demo script (≈2 min)
 
-### 4c. Pull out the numbers
-- **First choice:** accessibility labels from `find_text`. That gives exact strings like "£12.40", "UberX", "3 min".
-- **Fallback:** a vision model reads the screenshot into a strict JSON format:
+1. **The pain (15s):** "Your mum is stuck in her banking app and calls you. You can't see her screen."
+2. **Teach (45s):** Double-tap the back of the phone. "How do I turn on Wi-Fi Calling?" The pointer glides onto **Phone** on the real iPhone, and the voice says "tap Phone". The user taps, the pointer moves to the next step, and so on until it's done. The audience sees the real phone on the big screen.
+3. **Do (40s):** "Just set up a Do Not Disturb schedule for 10pm." It taps through itself while the step list fills in.
+4. **Control (15s):** We ask it to do something with a **Pay / Delete** button. It stops and asks "Approve?", and we say no.
+5. **Why it wins (5s):** "No app installed. Any iOS app. Runs on Holo4 at cents a task. The first phone agent on the H API."
 
-```json
-{"item_id":"uber_oldst_kx","phone":"P2","ts":"...","product":"UberX",
- "price_gbp":12.40,"price_range":null,"eta_min":3,"surge_label":null,
- "fees":{"delivery":null,"service":null},"promo_text":null,
- "screenshot":"shots/....png","confidence":0.97}
-```
+Demo flows run in **iOS Settings / built-in apps**: no logins, captchas or network flakiness (reliability, 25%). A real third-party app is a bonus only.
 
-- Keep **every screenshot**. They're the evidence. If confidence is low, the row goes to a human to check.
+## 6. Honest limits (say them if asked)
 
-### 4d. Storage
-- `observations`: item_id, run_id, phone, persona, app, app_version, ts, price, fees_json, eta, promo, surge, screenshot_path, confidence
-- `runs`: run_id, item_id, started_at, phones_ready, spread_seconds (how far apart the captures were)
-- `phones`: phone, model, iOS, battery, network
-
-### 4e. Analysis
-- For each run: **spread** = max price − min price across phones, and also as a percentage.
-- **Noise level** = the gap between P2 and P6, the identical accounts. Report anything larger as a real gap only if it repeats in at least 70% of runs for that item.
-- For each persona over time: median price relative to P2, with a confidence interval (paired comparison per run).
-- Fee breakdown: do personas differ on item price, or only on fees and promos?
-
-### 4f. Dashboard
-- A grid of live phone screens (from `screenshot`) during a run.
-- A table for each item: phones as columns, price shown, the gap from the control.
-- A chart of the gap over time.
-- "Evidence" view: the screenshots side by side for any run with a gap.
-
-## 5. Safety rules (enforced in code, not just written here)
-
-- **Never pay or confirm.** Add a guard in front of every tap that blocks any target text matching `Confirm|Request|Place order|Pay|Checkout|Book|Buy now`. Playbooks end on quote screens only.
-- Use our own real accounts only. No fake identities, no mass account creation, no scraping other people's data.
-- Keep traffic light: a few checks per item per hour, like a normal user.
-- Read-only: no reviews, no messages, no engagement.
-- Before publishing anything, check the apps' terms, and have a lawyer check before selling any data.
-- Treat results as "observed differences", not "proven discrimination", until they repeat over weeks with the noise baseline beaten.
-
-## 6. Hackathon build (48 hours)
-
-**Fri night (4h)**
-- [ ] Repo skeleton, `watchlist.yaml`, SQLite schema.
-- [ ] Uber playbook working on 1 phone and reaching the quote screen reliably 5 times in a row.
-- [ ] Price extraction from accessibility text for Uber.
-
-**Sat (12h)**
-- [ ] Barrier plus parallel final tap across 6 phones. Measure `spread_seconds`.
-- [ ] Deliveroo basket playbook up to the basket total.
-- [ ] Vision fallback plus confidence score.
-- [ ] Scheduler: run the watchlist every 30 minutes overnight, so there's real data by Sunday.
-- [ ] Payment guard plus a test that proves it blocks "Confirm".
-
-**Sun (8h)**
-- [ ] Analysis: spread, noise level, results by persona.
-- [ ] Dashboard: live grid, item table, chart, evidence view.
-- [ ] Demo script and slides (3 slides: the problem, live demo, overnight findings).
-
-**Demo moment:** "Six phones, same Uber ride, right now." Hit go, and six quote screens appear on the big screen with the prices side by side. Then show the overnight chart: "the loyal account paid X% more in Y of Z checks", or "no difference found", which is still an honest result.
+- Tethered: the phone must be on USB (screen) and paired over Bluetooth (input). It's a desk-side helper today, not in your pocket yet.
+- Phone must be unlocked, with AssistiveTouch on.
+- Typing is US-ASCII only (no é or emoji).
+- The Mac-native HID path uses private macOS APIs and can break on an update. That's why the ESP32 path exists.
+- Holo grounding on small phone UIs isn't measured yet. Test early (12:30).
 
 ## 7. After the hackathon
 
-1. Run it for 2–4 weeks to build a real dataset.
-2. Add cities by typing different pickup addresses (no GPS faking).
-3. Add apps: Bolt, Just Eat, Ryanair/easyJet (flight prices), Ticketmaster.
-4. Possible buyers (check legal first):
-   - Which? and other consumer groups
-   - journalists
-   - regulators (CMA)
-   - funds (as a regulatory-risk signal; they check how data was collected)
-5. Possible products:
-   - "Price audit as a service" for regulators and media
-   - a "fair price" badge for brands that can prove they don't vary prices by user
+- **Phone-native invoke:** a tiny Shortcut or widget, so the Mac is only the bridge.
+- **Remote help:** family or a support agent sees the mirror and can hand over to Tomer.
+- **B2B:** companies embed it in support ("we'll show you on your own screen") instead of screenshot help docs. Pairs with Zendesk (partner).
+- Multi-phone (4–5 per Mac, or ESP32 per phone; see `docs/zeptap/05`) for QA testing of mobile apps.
 
 ## 8. Open questions
 
-- [ ] Which hackathon, and what are its rules on live demos with third-party apps?
-- [ ] How many phones are free on the rack, and which models? (`list_phones`)
-- [ ] Do we have a truly new, a loyal and a lapsed account for each app?
-- [ ] Vision model for the fallback: Claude or GPT (DeepSeek on Azure can't read images).
+- [ ] Does an H custom tool result accept an **image**, so Holo grounds on our phone frame? If not: return the frame via an "upload screenshot" path, or run on `Desktop` with the mirror window as its screen. **Test this first (11:00).**
+- [ ] Do we have an **ESP32** on hand for the HID fallback?
+- [ ] Which phone do we demo on? A Home-button SE is simpler (Home = Cmd+H; no swipe-up gestures).
+- [ ] STT: ElevenLabs Scribe, or macOS built-in dictation?
+- [ ] Back Tap → Shortcut → webhook needs the phone and Mac on the same Wi-Fi at the venue.
+
+*(The previous Price Audit plan is in git history, commit `4f2318e`.)*

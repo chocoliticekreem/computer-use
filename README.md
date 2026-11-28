@@ -38,6 +38,16 @@ uv run tomer run "Open Deliveroo and show my last order" --driver mirror
 - **phoned:** see [`phoned/README.md`](phoned/README.md).
 - **Without a phone:** `--driver dry:screenshot.png` runs the loop against a fixed image.
 
+## Mock apps
+
+Parody iPhone apps (food delivery, rides, marketplace, courier, shopping...) for demoing Tomer without risking real accounts. Everything is fake and local. Install them all on a paired iPhone with:
+
+```bash
+mockapps/install.sh            # or: mockapps/install.sh <UDID> Grubroo Ryde
+```
+
+See [`mockapps/README.md`](mockapps/README.md) for each app's demo flow.
+
 ## Tests
 
 ```bash

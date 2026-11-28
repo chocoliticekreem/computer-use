@@ -5,6 +5,7 @@ import time
 from ctypes import POINTER, byref, c_uint8, c_uint16, c_uint32, c_ulong, c_void_p
 
 import ApplicationServices as AX
+import objc
 import Quartz
 from AppKit import (
     NSApplicationActivateIgnoringOtherApps,
@@ -85,16 +86,41 @@ class MirrorDriver:
         b = self._window()["kCGWindowBounds"]
         return b["X"], b["Y"], b["Width"], b["Height"]
 
+    @staticmethod
+    def _is_front() -> bool:
+        """NSWorkspace.frontmostApplication() goes stale in a process without a run loop (our server),
+        so read the real front-to-back window order instead: the first normal on-screen window wins."""
+        wins = Quartz.CGWindowListCopyWindowInfo(
+            Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID)
+        for w in wins or []:
+            if w.get("kCGWindowLayer") == 0 and w.get("kCGWindowAlpha", 1) > 0:
+                return w.get("kCGWindowOwnerName") == OWNER
+        return False
+
     def _activate(self) -> None:
+        """Bring Mirroring to the front. macOS ignores activate requests from a background process
+        (our server when the user is in the browser), so escalate: NSRunningApplication, then
+        AppleScript `activate`, then `open -b`, polling up to ~1.5 s."""
         for app in NSRunningApplication.runningApplicationsWithBundleIdentifier_(BUNDLE_ID):
             app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
         time.sleep(0.15)
+        if self._is_front():
+            return
+        for cmd in (["osascript", "-e", f'tell application id "{BUNDLE_ID}" to activate'],
+                    ["open", "-b", BUNDLE_ID]):
+            try:
+                subprocess.run(cmd, timeout=3, capture_output=True)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            for _ in range(7):
+                time.sleep(0.1)
+                if self._is_front():
+                    return
 
     def _focus(self) -> None:
         """Key events go to the focused app, so refuse to type unless Mirroring is in front."""
         self._activate()
-        front = NSWorkspace.sharedWorkspace().frontmostApplication()
-        if not front or front.bundleIdentifier() != BUNDLE_ID:
+        if not self._is_front():
             raise RuntimeError("iPhone Mirroring is not the frontmost app: not sending keys elsewhere")
 
     def _menu_item(self, title: str):
@@ -135,7 +161,8 @@ class MirrorDriver:
         # Window order lags activation by a few frames, so re-check before refusing.
         owner = None
         for _ in range(8):
-            self._focus()
+            if not self._is_front():
+                self._activate()
             x, y = self._point(fx, fy)
             owner = self._top_owner_at(x, y)
             if owner == OWNER:
@@ -189,6 +216,25 @@ class MirrorDriver:
             if box:
                 self._content = (box[0] / img.width, box[1] / img.height, box[2] / img.width, box[3] / img.height)
         return Screen(img)
+
+    def frame(self) -> Screen:
+        """Cheap live-feed capture (~40 ms): grabs the window in-process, no lock-state check, no focus change."""
+        wid = self._window()["kCGWindowNumber"]
+        with objc.autorelease_pool():
+            cg = Quartz.CGWindowListCreateImage(
+                Quartz.CGRectNull, Quartz.kCGWindowListOptionIncludingWindow, wid,
+                Quartz.kCGWindowImageBoundsIgnoreFraming,
+            )
+            if cg is None:
+                return self.screenshot()
+            w, h, bpr = Quartz.CGImageGetWidth(cg), Quartz.CGImageGetHeight(cg), Quartz.CGImageGetBytesPerRow(cg)
+            data = bytes(Quartz.CGDataProviderCopyData(Quartz.CGImageGetDataProvider(cg)))
+        return Screen(Image.frombuffer("RGBA", (w, h), data, "raw", "BGRA", bpr, 1))
+
+    @property
+    def content_box(self) -> tuple[float, float, float, float]:
+        """Phone screen area inside the window image, as fractions (left, top, right, bottom)."""
+        return self._content
 
     def tap(self, fx: float, fy: float) -> None:
         x, y = self._pointer_target(fx, fy)

@@ -41,8 +41,16 @@ final class Registry {
         var cams = ScreenCapture.devices()
         var bts = hid.knownAddresses.union(hid.peers.keys)
         var out: [Phone] = []
-        for u in Lockdown.shared.devices {
-            let cam = cams.first { ScreenCapture.normID($0.uniqueID) == ScreenCapture.normID(u.udid) }
+        let devices = Lockdown.shared.devices
+        for u in devices {
+            var cam = cams.first { ScreenCapture.normID($0.uniqueID) == ScreenCapture.normID(u.udid) }
+            // Recent macOS gives the screen-capture device a random uniqueID, not the UDID.
+            // Fall back to the device name, then to "the only camera left for the only USB phone".
+            if cam == nil, let n = u.name {
+                let named = cams.filter { $0.localizedName == n }
+                if named.count == 1 { cam = named[0] }
+            }
+            if cam == nil, devices.count == 1, cams.count == 1 { cam = cams[0] }
             cams.removeAll { $0 === cam }
             if let b = u.bluetoothAddress { bts.remove(b) }
             out.append(Phone(id: u.udid, name: u.name ?? "iPhone", model: u.productType, osVersion: u.osVersion,
@@ -491,6 +499,10 @@ final class HTTPServer {
             var b = buf
             if let data { b.append(data) }
             if let req = Self.parse(b) {
+                if req.method == "GET", req.path.hasPrefix("/stream") {
+                    Task { @MainActor in await self.mjpeg(c, query: req.path) }
+                    return
+                }
                 Task { @MainActor in self.respond(c, await self.handle(req.method, req.path, req.body)) }
             } else if done || err != nil {
                 c.cancel()
@@ -526,6 +538,52 @@ final class HTTPServer {
         guard let out = await Tools.route(path, args) else { return (404, ["ok": false, "text": "not found: \(path)"]) }
         log("\(method) \(path) -> ok=\(out["ok"] ?? "?") in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
         return (200, out)
+    }
+
+    /// GET /stream.mjpeg[?phone=<id>&fps=60&max=960&q=0.6]: live MJPEG of the phone screen for the UI.
+    /// Sends a frame whenever the capture produced a new one (up to `fps`), one in flight at a time.
+    @MainActor
+    private func mjpeg(_ c: NWConnection, query path: String) async {
+        let items = URLComponents(string: "http://x\(path)")?.queryItems ?? []
+        func q(_ k: String) -> String? { items.first { $0.name == k }?.value }
+        let fps = min(max(Double(q("fps") ?? "60") ?? 60, 1), 60)
+        let maxSide = min(max(Double(q("max") ?? "960") ?? 960, 200), 1600)
+        let quality = min(max(Double(q("q") ?? "0.6") ?? 0.6, 0.2), 0.95)
+        guard case .success(let phone) = Registry.shared.resolve(q("phone")),
+              let stream = await Registry.shared.stream(for: phone) else {
+            let msg = Data("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nno screen\n".utf8)
+            c.send(content: msg, completion: .contentProcessed { _ in c.cancel() })
+            return
+        }
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=frame\r\n"
+            + "Cache-Control: no-cache, no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        c.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+        log("stream: client connected (\(Int(fps)) fps max, \(Int(maxSide)) px)")
+        let interval = 1.0 / fps
+        Task.detached {
+            var lastCount = -1
+            var lastSent = 0.0
+            while true {
+                let t0 = CACurrentMediaTime()
+                let count = stream.frameCount
+                // new frame, or a 1 s keep-alive so a static screen still shows up
+                if count != lastCount || t0 - lastSent > 1.0, let j = stream.jpeg(maxSide: maxSide, quality: quality) {
+                    lastCount = count; lastSent = t0
+                    var part = Data("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: \(j.data.count)\r\n\r\n".utf8)
+                    part.append(j.data); part.append(Data("\r\n".utf8))
+                    let ok: Bool = await withCheckedContinuation { cont in
+                        c.send(content: part, completion: .contentProcessed { err in cont.resume(returning: err == nil) })
+                    }
+                    if !ok { break }
+                }
+                let wait = interval - (CACurrentMediaTime() - t0)
+                if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1e9)) }
+                if case .cancelled = c.state { break }
+                if case .failed = c.state { break }
+            }
+            log("stream: client gone")
+            c.cancel()
+        }
     }
 
     private func respond(_ c: NWConnection, _ r: (Int, JSON)) {

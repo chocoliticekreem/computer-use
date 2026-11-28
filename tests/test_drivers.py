@@ -87,6 +87,9 @@ def fake_mac(monkeypatch):
         sharedWorkspace=lambda: types.SimpleNamespace(frontmostApplication=lambda: front)))
     monkeypatch.setattr(mirror, "time", types.SimpleNamespace(sleep=lambda s: None))
     monkeypatch.setattr(mirror, "_keymap", lambda: {})
+    # activation fallbacks (osascript / open -b) must never touch the real Mac in tests
+    monkeypatch.setattr(mirror, "subprocess", types.SimpleNamespace(
+        run=lambda *a, **k: None, TimeoutExpired=TimeoutError))
     return mirror.MirrorDriver(), state
 
 
@@ -105,12 +108,20 @@ def test_mirror_refuses_to_click_when_another_window_covers_it(fake_mac):
     assert state["posted"] == []
 
 
-def test_mirror_refuses_to_click_when_not_frontmost(fake_mac):
+def test_mirror_refuses_keys_when_another_app_is_frontmost(fake_mac):
     d, state = fake_mac
-    state["front"] = "com.google.Chrome"
+    elsewhere = CHROME | {"kCGWindowBounds": {"X": 900, "Y": 0, "Width": 300, "Height": 300}}
+    state["windows"] = [DOCK, elsewhere, MIRROR]
     with pytest.raises(RuntimeError, match="not the frontmost app"):
-        d.tap(0.5, 0.5)
+        d.press_enter()
     assert state["posted"] == []
+
+
+def test_mirror_front_check_uses_window_order_not_stale_nsworkspace(fake_mac):
+    d, state = fake_mac
+    state["front"] = "com.apple.Safari"   # NSWorkspace is stale in a server process
+    d.tap(0.5, 0.5)                       # Mirroring is the top window: the tap goes through
+    assert state["posted"][-1] == ("mouse", 2, (600, 480))
 
 
 def test_mirror_refuses_when_window_is_on_another_space(fake_mac):

@@ -11,6 +11,7 @@ from pathlib import Path
 from dotenv import dotenv_values
 from openai import OpenAI
 
+from tomer import memory
 from tomer.drivers import Driver
 from tomer.drivers.base import SCROLLS
 
@@ -50,7 +51,10 @@ Rules:
 - Set irreversible=true on a click that pays, orders, sends, submits or requests anything.
 - If the user denies a step, do not retry it: call answer.
 - Never open or look inside these apps, even if asked: {off_limits}.
-- If you are stuck after 3 attempts at the same thing, try a different route (search, help menu).
+- If you are stuck after 3 attempts at the same thing, try a different route (search, help menu),
+  or call ask_helper to get advice from a second agent that looks at the same screen.
+- If an observation says your last action did not change the screen, the tap missed: aim at the
+  centre of the control itself (for text boxes, the grey input field), do not repeat it blindly.
 - When the task is done, or you reached the requested stopping point, call answer with a short
   report of what you saw and did, including any prices or reference numbers on screen."""
 SYSTEM_PROMPT = SYSTEM_PROMPT.replace("{off_limits}", ", ".join(sorted(OFF_LIMITS)))
@@ -161,6 +165,19 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "ask_helper",
+            "description": "Ask a second, more careful agent for advice when stuck. It sees the current screen "
+            "and your recent actions and replies with what to do next.",
+            "parameters": {
+                "type": "object",
+                "properties": {"question": {"type": "string", "description": "What you are stuck on"}},
+                "required": ["question"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "answer",
             "description": "Finish the task with a short report for the user.",
             "parameters": {
@@ -212,10 +229,18 @@ class Run:
     max_steps: int = 40
     stop_requested: bool = False
     steps: list[dict] = field(default_factory=list)
+    learn: bool = field(default_factory=lambda: os.environ.get("TOMER_LEARN", "1") != "0")
+    max_helper_calls: int = 4
+    _sig: object = None
+    _b64: str = ""
+    _client: object = None
+    _helper_calls: int = 0
+    _no_change: int = 0
 
     def _observe(self) -> dict:
         screen = self.driver.screenshot()
         b64 = screen.jpeg_b64()
+        self._sig, self._b64 = memory.signature(screen.image), b64
         self.emit("screen", {"jpeg_b64": b64, "w": screen.width, "h": screen.height})
         return {
             "role": "user",
@@ -293,6 +318,8 @@ class Run:
         if name == "wait":
             time.sleep(min(float(args.get("seconds", 2)), 10))
             return "waited"
+        if name == "ask_helper":
+            return "HELPER: " + self._helper(str(args.get("question", "")))
         return f"unknown tool {name}"
 
     def _observe_retrying(self, step: int) -> dict | str:
@@ -311,20 +338,76 @@ class Run:
                 self.emit("error", {"step": step, "error": f"screenshot failed ({attempt}/{OBSERVE_TRIES}): {e}"})
         return error
 
+    def _helper(self, question: str) -> str:
+        if self._helper_calls >= self.max_helper_calls:
+            return "helper budget used up for this run: try a different route yourself"
+        self._helper_calls += 1
+        self.emit("helper", {"question": question or "stuck"})
+        try:
+            advice = memory.ask_helper(self._client, self.task, self.steps, self._b64, question)
+        except Exception as e:
+            advice = f"(helper unavailable: {e})"
+        self.emit("helper_advice", {"advice": advice})
+        # The helper only advises; anything that sends, pays or submits still goes through submit + approval.
+        return advice + "\n(Reminder: never tap send/pay/submit/confirm directly; use the submit tool.)"
+
+    def _stuck_note(self, before) -> str:
+        """Compare the screen before and after the last action; nudge or call the helper when stuck."""
+        last = self.steps[-1] if self.steps else None
+        if not last or last["tool"] not in ("click", "write", "scroll", "back", "open_app"):
+            return ""
+        if memory.changed(before, self._sig):
+            self._no_change = 0
+            return ""
+        self._no_change += 1
+        last["result"] = f"{last['result']} [screen did not change]"
+        note = (f"Note: your last action ({last['tool']} {last['args'].get('element', '')}) did NOT visibly "
+                "change the screen. It probably missed.")
+        repeats = sum(1 for s in self.steps[-4:] if s["tool"] == last["tool"] and s["args"] == last["args"])
+        if self.learn and (self._no_change >= 2 or repeats >= 3):
+            self._no_change = 0
+            note += "\nAdvice from the helper agent:\n" + self._helper("My actions are not changing the screen.")
+        return note
+
+    def _learn(self, outcome: str, answer: str) -> None:
+        if not (self.learn and self.steps):
+            return
+        try:
+            saved = memory.reflect(self._client, self.task, self.steps, outcome, answer, self._b64)
+        except Exception as e:
+            self.emit("error", {"error": f"reflection failed: {e}"})
+            return
+        if saved.get("lessons") or saved.get("playbook"):
+            self.emit("learned", saved)
+
     def _stopped(self, steps: int) -> str:
         self.emit("done", {"answer": "Stopped by user.", "steps": steps})
         return "Stopped by user."
 
     def run(self) -> str:
-        client = _client()
+        self._outcome = "failed"
+        answer = self._loop()
+        if not self.stop_requested:
+            self._learn(self._outcome, answer)
+        return answer
+
+    def _loop(self) -> str:
+        client = self._client = _client()
+        system = SYSTEM_PROMPT
+        if self.learn:
+            known = memory.recall(self.task)
+            if known:
+                system += "\n\n" + known
+                self.emit("recall", {"apps": memory.apps_in(self.task), "chars": len(known)})
         messages: list[dict] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system},
             {"role": "user", "content": self.task},
         ]
         self.emit("start", {"task": self.task, "driver": self.driver.name, "model": MODEL})
         for step in range(1, self.max_steps + 1):
             if self.stop_requested:
                 return self._stopped(step - 1)
+            before = self._sig
             observation = self._observe_retrying(step)
             if self.stop_requested:
                 return self._stopped(step - 1)
@@ -332,6 +415,9 @@ class Run:
                 answer = f"Lost sight of the phone: {observation}"
                 self.emit("done", {"answer": answer, "steps": step - 1})
                 return answer
+            note = self._stuck_note(before)
+            if note:
+                observation["content"].insert(0, {"type": "text", "text": note + "\n"})
             messages.append(observation)
             _trim_images(messages)
             t0 = time.time()
@@ -363,6 +449,7 @@ class Run:
             else:
                 self.emit("action", {"step": step, "tool": name, "args": args, "think_s": round(time.time() - t0, 1)})
                 if name == "answer":
+                    self._outcome = "success"
                     self.emit("done", {"answer": args.get("content", ""), "steps": step})
                     return args.get("content", "")
                 try:

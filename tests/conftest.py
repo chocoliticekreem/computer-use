@@ -45,6 +45,14 @@ class FakeClient:
 
 
 @pytest.fixture(autouse=True)
+def no_learning(monkeypatch, tmp_path):
+    """Unit tests script every model call, so reflection/helper calls stay off unless a test opts in."""
+    import tomer.memory as memory
+    monkeypatch.setenv("TOMER_LEARN", "0")
+    monkeypatch.setattr(memory, "KNOWLEDGE", tmp_path / "knowledge")
+
+
+@pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
     monkeypatch.setattr(agent, "time", types.SimpleNamespace(sleep=lambda s: None, time=time.time))
 

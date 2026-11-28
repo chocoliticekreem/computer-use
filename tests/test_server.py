@@ -68,3 +68,47 @@ def test_stale_decision_does_not_preapprove(client, driver, script):
 def test_screen_endpoint(client):
     assert client.post("/api/screen").json() == {"ok": True}
     assert client.get("/api/state").json()["screen"]["w"] == 390
+
+
+def test_frame_endpoint_returns_jpeg(client):
+    r = client.get("/api/frame")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content[:2] == b"\xff\xd8"
+    assert (r.headers["x-frame-w"], r.headers["x-frame-h"]) == ("390", "844")
+
+
+def test_manual_input_reaches_driver(client, driver):
+    assert client.post("/api/tap", json={"fx": 0.25, "fy": 0.5}).json() == {"ok": True}
+    client.post("/api/swipe", json={"fx1": 0.8, "fy1": 0.5, "fx2": 0.2, "fy2": 0.5})
+    client.post("/api/scroll", json={"direction": "down"})
+    client.post("/api/type", json={"text": "hello", "enter": True})
+    client.post("/api/key", json={"key": "enter"})
+    client.post("/api/home")
+    client.post("/api/back")
+    assert driver.log == [
+        ("tap", 0.25, 0.5), ("swipe", 0.8, 0.5, 0.2, 0.5), ("scroll", "down"),
+        ("type", "hello"), ("enter",), ("enter",), ("home",), ("back",),
+    ]
+
+
+def test_manual_input_validates(client, driver):
+    assert client.post("/api/tap", json={"fx": 1.5, "fy": 0.5}).status_code == 422
+    assert client.post("/api/scroll", json={"direction": "sideways"}).status_code == 422
+    assert driver.log == []
+
+
+def test_manual_input_refused_while_agent_runs(client, driver, script):
+    script([SUBMIT, [("answer", {"content": "x"})]])
+    client.post("/api/run", json={"task": "t"})
+    wait_for(client, "approval")
+    assert client.post("/api/tap", json={"fx": 0.5, "fy": 0.5}).status_code == 409
+    assert client.post("/api/home").status_code == 409
+    assert driver.log == []
+    client.post("/api/stop")
+    wait_for(client, "done")
+    end = time.time() + 5
+    while client.get("/api/state").json()["busy"] and time.time() < end:
+        time.sleep(0.02)
+    assert client.post("/api/tap", json={"fx": 0.5, "fy": 0.5}).status_code == 200
+    assert driver.log == [("tap", 0.5, 0.5)]
