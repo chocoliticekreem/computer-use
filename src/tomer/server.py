@@ -9,7 +9,9 @@ from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+import httpx
+from dotenv import dotenv_values
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
@@ -17,6 +19,26 @@ from sse_starlette.sse import EventSourceResponse
 from tomer.agent import Run
 
 WEB = Path(__file__).parent / "web"
+ENV = Path(__file__).resolve().parents[2] / ".env"
+ELEVEN = "https://api.elevenlabs.io/v1"
+DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # George: warm British narrator
+
+
+def _cfg(key: str) -> str | None:
+    """Server-side config from the environment or the repo .env (never sent to the browser)."""
+    import os
+    return os.environ.get(key) or dotenv_values(ENV).get(key)
+
+
+def _eleven_key() -> str:
+    key = _cfg("ELEVENLABS_API_KEY")
+    if not key:
+        raise HTTPException(503, "ElevenLabs is not configured")
+    return key
+
+
+_tts_cache: dict[tuple[str, str], bytes] = {}
+_TTS_CACHE_MAX = 300
 
 
 class Hub:
@@ -30,6 +52,7 @@ class Hub:
         self.approved = False
         self.last_screen: dict | None = None
         self.turns: list[dict] = []  # the chat so far: [{"task", "answer"}]
+        self.full_turns: list[list[dict]] = []  # same turns, full message transcripts
 
     def emit(self, kind: str, data: dict) -> None:
         event = {"kind": kind, "ts": time.time(), **data}
@@ -143,6 +166,10 @@ class TaskIn(BaseModel):
 
 class DecisionIn(BaseModel):
     approved: bool
+
+
+class TtsIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
 
 
 def build_app(driver_spec: str) -> FastAPI:
@@ -280,14 +307,21 @@ def build_app(driver_spec: str) -> FastAPI:
         if hub.busy:
             raise HTTPException(409, "Tomer is already working on a task")
         del hub.history[:-600]  # keep the chat on screen; cap memory
+        # One continuous chat: the last few turns go in with their full transcripts, older ones as summaries.
+        full = hub.full_turns[-4:]
+        summarised = hub.turns[: max(0, len(hub.turns) - len(full))]
+        prior = [m for t in full for m in t]
         hub.run = Run(body.task, driver, hub.emit, hub.wait_approval, max_steps=body.max_steps,
-                      context=list(hub.turns))
+                      context=list(summarised), prior=prior)
 
         def work() -> None:
             try:
                 answer = hub.run.run()
                 if answer and answer != "Stopped by user.":
                     hub.turns.append({"task": hub.run.task, "answer": answer[:1500]})
+                    # this turn's own messages (after the system prompt and the earlier context)
+                    start = 1 + 2 * len(summarised) + len(prior)
+                    hub.full_turns.append(hub.run.messages[start:])
             except Exception as e:
                 hub.emit("error", {"error": str(e)})
                 hub.emit("done", {"answer": f"Failed: {e}", "steps": 0})
@@ -302,6 +336,7 @@ def build_app(driver_spec: str) -> FastAPI:
             raise HTTPException(409, "Tomer is working")
         hub.history.clear()
         hub.turns.clear()
+        hub.full_turns.clear()
         return {"ok": True}
 
     @app.post("/api/decision")
@@ -317,6 +352,63 @@ def build_app(driver_spec: str) -> FastAPI:
         hub.approved = False
         hub.decision.set()
         return {"ok": True}
+
+    @app.post("/api/tts")
+    def tts(body: TtsIn) -> Response:
+        """ElevenLabs text-to-speech (Flash v2.5, British voice); identical phrases are served from memory."""
+        text = body.text.strip()
+        if not text:
+            raise HTTPException(422, "empty text")
+        voice = _cfg("ELEVENLABS_VOICE_ID") or DEFAULT_VOICE
+        hit = _tts_cache.get((voice, text))
+        if hit is None:
+            try:
+                r = httpx.post(f"{ELEVEN}/text-to-speech/{voice}", params={"output_format": "mp3_44100_128"},
+                               headers={"xi-api-key": _eleven_key(), "Accept": "audio/mpeg"}, timeout=20,
+                               json={"text": text, "model_id": "eleven_flash_v2_5"})
+            except httpx.HTTPError as e:
+                raise HTTPException(502, f"ElevenLabs TTS unreachable: {type(e).__name__}") from e
+            if r.status_code != 200:
+                raise HTTPException(502, f"ElevenLabs TTS failed ({r.status_code})")
+            hit = r.content
+            if len(_tts_cache) >= _TTS_CACHE_MAX:
+                _tts_cache.pop(next(iter(_tts_cache)))
+            _tts_cache[(voice, text)] = hit
+        return Response(hit, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/stt")
+    def stt(audio: UploadFile = File(...)) -> dict:
+        """ElevenLabs Scribe speech-to-text for the mic button."""
+        data = audio.file.read()
+        if not data:
+            raise HTTPException(422, "empty audio")
+        if len(data) > 25 * 1024 * 1024:
+            raise HTTPException(413, "recording too long")
+        try:
+            r = httpx.post(f"{ELEVEN}/speech-to-text", headers={"xi-api-key": _eleven_key()}, timeout=60,
+                           data={"model_id": "scribe_v1", "language_code": "en", "tag_audio_events": "false"},
+                           files={"file": (audio.filename or "speech.webm", data,
+                                           audio.content_type or "audio/webm")})
+        except httpx.HTTPError as e:
+            raise HTTPException(502, f"ElevenLabs STT unreachable: {type(e).__name__}") from e
+        if r.status_code != 200:
+            raise HTTPException(502, f"ElevenLabs STT failed ({r.status_code})")
+        return {"text": str(r.json().get("text") or "").strip()}
+
+    @app.get("/api/voice-session")
+    def voice_session() -> dict:
+        """Signed URL for the ElevenLabs voice agent, so the API key stays on the server."""
+        agent_id = _cfg("ELEVENLABS_AGENT_ID")
+        if not agent_id:
+            raise HTTPException(503, "ElevenLabs voice agent is not configured")
+        try:
+            r = httpx.get(f"{ELEVEN}/convai/conversation/get-signed-url", params={"agent_id": agent_id},
+                          headers={"xi-api-key": _eleven_key()}, timeout=15)
+        except httpx.HTTPError as e:
+            raise HTTPException(502, f"ElevenLabs unreachable: {type(e).__name__}") from e
+        if r.status_code != 200:
+            raise HTTPException(502, f"ElevenLabs signed URL failed ({r.status_code})")
+        return {"signed_url": r.json()["signed_url"]}
 
     @app.get("/api/events")
     async def events() -> EventSourceResponse:

@@ -278,6 +278,8 @@ class Run:
     approve: Approve
     max_steps: int = 60
     context: list = field(default_factory=list)  # earlier turns in this chat: [{"task", "answer"}]
+    prior: list = field(default_factory=list)    # full message history of recent earlier turns (no system msg)
+    messages: list = field(default_factory=list)  # this run's full message list, readable after run()
     stop_requested: bool = False
     steps: list[dict] = field(default_factory=list)
     learn: bool = field(default_factory=lambda: os.environ.get("TOMER_LEARN", "1") != "0")
@@ -516,10 +518,14 @@ class Run:
                 system += "\n\n" + known
                 self.emit("recall", {"apps": memory.apps_in(self.task), "chars": len(known)})
         messages: list[dict] = [{"role": "system", "content": system}]
-        for turn in self.context[-6:]:  # the chat so far, so follow-ups ("now add fries") make sense
+        # The chat so far: older turns as summaries, recent turns in full (actions, notes, results), so a
+        # follow-up ("now book the cheapest") has the whole context. Screenshots are trimmed to the last 3.
+        for turn in self.context[-12:]:
             messages.append({"role": "user", "content": f"(earlier task) {turn['task']}"})
             messages.append({"role": "assistant", "content": f"(earlier answer) {turn['answer']}"})
-        if self.context:
+        messages.extend(self.prior)
+        self.messages = messages
+        if self.context or self.prior:
             messages.append({"role": "user", "content": "This is a follow-up in the same chat. The phone is still "
                              "where the last task left it: continue from the current screen if it fits.\n\n" + self.task})
         else:
@@ -589,6 +595,8 @@ class Run:
                         messages.append({"role": "tool", "tool_call_id": extra.id, "content": SKIPPED})
                     continue
                 if name == "answer":
+                    # close the tool call so this transcript can be continued by the next chat message
+                    messages.append({"role": "tool", "tool_call_id": call.id, "content": "answer delivered to the user"})
                     self._outcome = "success"
                     self.emit("done", {"answer": args.get("content", ""), "steps": step})
                     return args.get("content", "")

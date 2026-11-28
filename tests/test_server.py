@@ -154,6 +154,78 @@ def test_chat_keeps_history_and_passes_earlier_turns(monkeypatch, tmp_path):
         hist = c.get("/api/state").json()["history"]
         assert [e["task"] for e in hist if e["kind"] == "start"] == ["first task", "now a follow-up"]
         second = json.dumps(client.requests[1])
-        assert "(earlier task) first task" in second and "(earlier answer) first answer" in second
+        assert "first task" in second and "first answer" in second  # full earlier transcript carried over
+        assert "answer delivered to the user" in second  # the earlier answer call is closed properly
         assert c.post("/api/clear").json() == {"ok": True}
         assert c.get("/api/state").json()["history"] == []
+
+
+class FakeResp:
+    def __init__(self, status=200, content=b"", payload=None):
+        self.status_code, self.content, self._payload = status, content, payload
+
+    def json(self):
+        return self._payload
+
+
+@pytest.fixture
+def eleven(monkeypatch):
+    """Mock ElevenLabs: no network, a fake key, and a fresh TTS cache."""
+    import tomer.server as server
+    calls = []
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.delenv("ELEVENLABS_VOICE_ID", raising=False)
+    monkeypatch.setattr(server, "_tts_cache", {})
+
+    def post(url, **kw):
+        calls.append((url, kw))
+        if "text-to-speech" in url:
+            return FakeResp(content=b"ID3fake-mp3")
+        return FakeResp(payload={"text": "  Open Lingbuy and check my order  "})
+
+    monkeypatch.setattr(server.httpx, "post", post)
+    return calls
+
+
+def test_tts_calls_elevenlabs_and_caches(client, eleven):
+    r = client.post("/api/tts", json={"text": "Tomer needs your OK."})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/mpeg"
+    assert r.content == b"ID3fake-mp3"
+    url, kw = eleven[0]
+    assert url.endswith("/text-to-speech/JBFqnCBsd6RMkjVDRZzb")
+    assert kw["params"]["output_format"] == "mp3_44100_128"
+    assert kw["json"] == {"text": "Tomer needs your OK.", "model_id": "eleven_flash_v2_5"}
+    assert kw["headers"]["xi-api-key"] == "test-key"
+    assert client.post("/api/tts", json={"text": "Tomer needs your OK."}).content == b"ID3fake-mp3"
+    assert len(eleven) == 1  # second identical phrase served from the cache
+    assert b"test-key" not in r.content
+
+
+def test_tts_voice_override_and_failure(client, eleven, monkeypatch):
+    import tomer.server as server
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "abc123")
+    client.post("/api/tts", json={"text": "hi"})
+    assert eleven[-1][0].endswith("/text-to-speech/abc123")
+    monkeypatch.setattr(server.httpx, "post", lambda url, **kw: FakeResp(status=401))
+    r = client.post("/api/tts", json={"text": "different"})
+    assert r.status_code == 502 and "test-key" not in r.text
+    assert client.post("/api/tts", json={"text": ""}).status_code == 422
+
+
+def test_stt_transcribes_upload(client, eleven):
+    r = client.post("/api/stt", files={"audio": ("speech.webm", b"\x1aE\xdf\xa3" * 400, "audio/webm")})
+    assert r.status_code == 200
+    assert r.json() == {"text": "Open Lingbuy and check my order"}
+    url, kw = eleven[0]
+    assert url.endswith("/speech-to-text")
+    assert kw["data"]["model_id"] == "scribe_v1" and kw["data"]["language_code"] == "en"
+    name, data, ctype = kw["files"]["file"]
+    assert (name, ctype, len(data)) == ("speech.webm", "audio/webm", 1600)
+
+
+def test_stt_rejects_empty_and_reports_failure(client, eleven, monkeypatch):
+    import tomer.server as server
+    assert client.post("/api/stt", files={"audio": ("s.webm", b"", "audio/webm")}).status_code == 422
+    monkeypatch.setattr(server.httpx, "post", lambda url, **kw: FakeResp(status=500))
+    assert client.post("/api/stt", files={"audio": ("s.webm", b"abc", "audio/webm")}).status_code == 502
